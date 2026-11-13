@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS vehicle (
 );
 
 CREATE TABLE IF NOT EXISTS route (
-    id string PRIMARY KEY,
+    id text PRIMARY KEY,
     agency_id integer NOT NULL,
     route_label text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS route (
 CREATE TABLE IF NOT EXISTS stop (
     stop_id	bigint PRIMARY KEY,
     latitude DOUBLE PRECISION NOT NULL CHECK (latitude >= -90 AND latitude <= 90),
-    longitude DOUBLE PRECISION NOT NULL CHECK (longitude >= -180 AND longitude <= 180)
+    longitude DOUBLE PRECISION NOT NULL CHECK (longitude >= -180 AND longitude <= 180),
     description	text
 );
 
@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS problem_details (
 CREATE INDEX IF NOT EXISTS idx_departure_stop_time ON departure(stop_id, departure_time);
 CREATE INDEX IF NOT EXISTS idx_departure_route_time ON departure(route_id, departure_time);
 CREATE INDEX IF NOT EXISTS idx_departure_trip_id ON departure(trip_id);
-CREATE INDEX IF NOT EXISTS idx_departure_trip_location on location(trip_id, location_time)
+CREATE INDEX IF NOT EXISTS idx_location_trip_time ON location(trip_id, location_time);
 CREATE INDEX IF NOT EXISTS idx_feature_route_id ON feature(route_id);
 CREATE INDEX IF NOT EXISTS idx_feature_alert_id ON feature(alert_id);
 CREATE INDEX IF NOT EXISTS idx_feature_direction_id ON feature(direction_id);

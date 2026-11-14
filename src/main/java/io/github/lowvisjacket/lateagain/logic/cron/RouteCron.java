@@ -1,6 +1,7 @@
 package io.github.lowvisjacket.lateagain.logic.cron;
 
-import io.github.lowvisjacket.lateagain.data.entity.Stop;
+import io.github.lowvisjacket.lateagain.data.entity.*;
+import io.github.lowvisjacket.lateagain.data.repository.ShapePointRepository;
 import io.github.lowvisjacket.lateagain.data.repository.StopRepository;
 import io.github.lowvisjacket.lateagain.logic.gtfs.GTFSZipReader;
 import io.github.lowvisjacket.lateagain.logic.service.MetroAPIService;
@@ -10,19 +11,19 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Service
 public class RouteCron {
 
     private final MetroAPIService metroAPIService;
     private final StopRepository stopRepository;
+    private final ShapePointRepository shapePointRepository;
 
-    public RouteCron(MetroAPIService metroAPIService, StopRepository stopRepository) {
+    public RouteCron(MetroAPIService metroAPIService, StopRepository stopRepository, ShapePointRepository shapePointRepository) {
         this.metroAPIService = metroAPIService;
         this.stopRepository = stopRepository;
+        this.shapePointRepository = shapePointRepository;
     }
 
     @Scheduled(cron = "0 0 3 * * *")
@@ -30,6 +31,9 @@ public class RouteCron {
     public void callGetRoutes() {
         metroAPIService.getRoutes();
         List<Stop> stops = new ArrayList<>();
+        List<ShapePoint> shapePoints = new ArrayList<>();
+        List<RouteShape> links = new ArrayList<>();
+        Set<RouteShapeId> seen = new HashSet<>();
         try {
             GTFSZipReader.read(metroAPIService.getStaticGtfs(), Map.of(
                     "stops.txt", row -> {
@@ -41,8 +45,25 @@ public class RouteCron {
                                 .build());
                     },
                     "shapes.txt", row -> {
-                        // collect shape points here
-                    }));
+                        shapePoints.add(ShapePoint.builder()
+                                .id(new ShapePointId(row.get("shape_id"), Integer.parseInt(row.get("shape_pt_sequence"))))
+                                .latitude(Double.valueOf(row.get("shape_pt_lat")))
+                                .longitude(Double.valueOf(row.get("shape_pt_lon")))
+                                .distanceTraveled(row.get("shape_dist_traveled") != null && !row.get("shape_dist_traveled").isBlank() ? Double.valueOf(row.get("shape_dist_traveled")) : null)
+                                .build());
+                        shapePointRepository.saveAll(shapePoints);
+                    },
+                    "trips.txt", row -> {
+                        String shapeId = row.get("shape_id");
+                        if (shapeId == null || shapeId.isBlank()) return;           // some trips have no shape
+                        RouteShapeId id = new RouteShapeId(row.get("route_id"), shapeId);
+                        if (seen.add(id)) {                                         // one row per route + shape, not per trip
+                            String dir = row.get("direction_id");
+                            links.add(RouteShape.builder().id(id)
+                                    .directionId(dir == null || dir.isBlank() ? null : Integer.parseInt(dir)).build());
+                        }
+                    }
+                    ));
         } catch (IOException e) {
 //            log.error("Static GTFS load failed", e);   // @Slf4j, or your own logger
             return;

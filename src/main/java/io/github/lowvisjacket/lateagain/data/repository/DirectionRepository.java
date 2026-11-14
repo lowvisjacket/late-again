@@ -1,6 +1,7 @@
 package io.github.lowvisjacket.lateagain.data.repository;
 
 import io.github.lowvisjacket.lateagain.data.entity.Direction;
+import io.github.lowvisjacket.lateagain.data.entity.DirectionId;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -9,5 +10,5 @@ import org.springframework.stereotype.Repository;
  * Standard CRUD methods come from {@link JpaRepository}.
  */
 @Repository
-public interface DirectionRepository extends JpaRepository<Direction, Integer> {
+public interface DirectionRepository extends JpaRepository<Direction, DirectionId> {
 }

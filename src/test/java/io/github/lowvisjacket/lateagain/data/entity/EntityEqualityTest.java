@@ -28,7 +28,7 @@ class EntityEqualityTest {
                 entity("Agency", id -> Agency.builder().agencyId(intg(id)).agencyName("Metro Transit").build()),
                 entity("AlertMessage", id -> AlertMessage.builder().id(str(id)).alertText("closed").build()),
                 entity("Departure", id -> Departure.builder().id(str(id)).departureTime(1L).build()),
-                entity("Direction", id -> Direction.builder().directionId(intg(id)).directionName("NB").build()),
+                entity("Direction", id -> Direction.builder().id(id == null ? null : new DirectionId("5", id)).directionName("NB").build()),
                 entity("Feature", id -> Feature.builder().id(str(id)).type("Feature").build()),
                 entity("Place", id -> Place.builder().placeCode(str(id)).description("Mall of America").build()),
                 entity("ProblemDetails", id -> ProblemDetails.builder().id(str(id)).status(500).build())

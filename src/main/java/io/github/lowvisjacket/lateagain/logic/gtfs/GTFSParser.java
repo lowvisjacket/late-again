@@ -1,9 +1,8 @@
 package io.github.lowvisjacket.lateagain.logic.gtfs;
 
 import com.google.transit.realtime.GtfsRealtime.*;
-import io.github.lowvisjacket.lateagain.data.entity.Location;
-import io.github.lowvisjacket.lateagain.data.entity.Vehicle;
-import io.github.lowvisjacket.lateagain.data.entity.Route;
+import io.github.lowvisjacket.lateagain.data.entity.*;
+import io.github.lowvisjacket.lateagain.data.repository.AlertMessageRepository;
 import io.github.lowvisjacket.lateagain.data.repository.DirectionRepository;
 import io.github.lowvisjacket.lateagain.data.repository.LocationRepository;
 import io.github.lowvisjacket.lateagain.data.repository.RouteRepository;
@@ -12,6 +11,8 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 public class GTFSParser {
@@ -20,15 +21,18 @@ public class GTFSParser {
     private final LocationRepository locationRepository;
     private final DirectionRepository directionRepository;
     private final RouteRepository routeRepository;
+    private final AlertMessageRepository alertMessageRepository;
 
     public GTFSParser(VehicleRepository vehicleRepository,
                       LocationRepository locationRepository,
                       DirectionRepository directionRepository,
-                      RouteRepository routeRepository) {
+                      RouteRepository routeRepository,
+                      AlertMessageRepository alertMessageRepository) {
         this.vehicleRepository = vehicleRepository;
         this.locationRepository = locationRepository;
         this.directionRepository = directionRepository;
         this.routeRepository = routeRepository;
+        this.alertMessageRepository = alertMessageRepository;
     }
 
     /*
@@ -71,7 +75,9 @@ public class GTFSParser {
            if (entity.hasTripUpdate() && entity.getTripUpdate().hasVehicle()) {
                ensureVehicle(entity.getTripUpdate().getVehicle());
            }
-           if (entity.hasAlert());
+           if (entity.hasAlert()) {
+               saveAlert(entity.getAlert());
+           }
            if (entity.hasVehicle()) {
                saveLocation(entity.getVehicle(), message.getHeader().getTimestamp());
            }
@@ -108,12 +114,14 @@ public class GTFSParser {
             if (vehicleId != null) location.setVehicle(vehicleRepository.getReferenceById(vehicleId));
         }
 
+
         if (trip.hasTripId()) location.setTripId(trip.getTripId());
 
         if (trip.hasDirectionId()) {
             location.setDirectionId(trip.getDirectionId());
             // text label (for example "Northbound") from the direction table, if we have it
-            directionRepository.findById(trip.getDirectionId())
+            if (trip.getRouteId() == null) return;
+            directionRepository.findById(new DirectionId(trip.getRouteId(), trip.getDirectionId()))
                     .ifPresent(d -> location.setDirection(d.getDirectionName()));
         }
 
@@ -134,5 +142,34 @@ public class GTFSParser {
         // terminal: not part of GTFS-realtime, left null
 
         locationRepository.save(location);
+    }
+
+    /**
+     * Saves one Alert as an AlertMessage. Our table only has two columns, so:
+     *  - alertText   = header_text and description_text, joined (whichever exist)
+     *  - stopClosed  = effect is NO_SERVICE and the alert names at least one stop
+     */
+    public void saveAlert(Alert alert) {
+        String header = translate(alert.getHeaderText());
+        String description = translate(alert.getDescriptionText());
+        String text = header.isEmpty() ? description
+                : description.isEmpty() ? header
+                : header + " - " + description;
+
+        boolean affectsStop = alert.getInformedEntityList().stream().anyMatch(EntitySelector::hasStopId);
+        boolean stopClosed = alert.getEffect() == Alert.Effect.NO_SERVICE && affectsStop;
+
+        alertMessageRepository.save(AlertMessage.builder()
+                .alertText(text.isEmpty() ? null : text)
+                .stopClosed(stopClosed)
+                .build());
+    }
+
+    /** A TranslatedString is a list of (text, language). Prefer English, else the first one, else "". */
+    private static String translate(TranslatedString translated) {
+        for (TranslatedString.Translation t : translated.getTranslationList()) {
+            if (t.getLanguage().equalsIgnoreCase("en")) return t.getText();
+        }
+        return translated.getTranslationCount() > 0 ? translated.getTranslation(0).getText() : "";
     }
 }

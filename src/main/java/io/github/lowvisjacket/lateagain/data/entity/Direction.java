@@ -4,7 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 /**
- * A direction of travel, stored in the {@code direction} table. The id is assigned.
+ * A direction of travel on one route, stored in the {@code direction} table.
+ * The key is (route_id, direction_id) and is assigned, since names differ per route.
  */
 @Entity
 @Table(name = "direction")
@@ -16,10 +17,9 @@ import lombok.*;
 @AllArgsConstructor
 public class Direction {
 
-    /** Direction id (0 or 1 in GTFS). Assigned, not generated. */
-    @Id
-    @Column(name = "direction_id")
-    private Integer directionId;
+    /** Composite primary key: route id + direction id. Assigned, not generated. */
+    @EmbeddedId
+    private DirectionId id;
 
     /** Direction name, for example "Northbound". */
     @Column(name = "direction_name")
@@ -29,7 +29,7 @@ public class Direction {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Direction other)) return false;
-        return directionId != null && directionId.equals(other.getDirectionId());
+        return id != null && id.equals(other.getId());
     }
 
     @Override

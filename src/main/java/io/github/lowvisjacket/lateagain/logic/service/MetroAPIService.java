@@ -2,6 +2,7 @@ package io.github.lowvisjacket.lateagain.logic.service;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.lowvisjacket.lateagain.data.entity.Direction;
+import io.github.lowvisjacket.lateagain.data.entity.DirectionId;
 import io.github.lowvisjacket.lateagain.data.entity.Route;
 import io.github.lowvisjacket.lateagain.data.repository.DirectionRepository;
 import io.github.lowvisjacket.lateagain.data.repository.RouteRepository;
@@ -10,6 +11,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -69,7 +71,7 @@ public class MetroAPIService {
 
         for (DirectionResponse d : directions) {
             directionRepository.save(Direction.builder()
-                    .directionId(d.directionId())
+                    .id(new DirectionId(routeId, d.directionId()))
                     .directionName(d.directionName())
                     .build());
         }
@@ -87,6 +89,33 @@ public class MetroAPIService {
                 .block();
         if (zip == null) throw new IllegalStateException("Static GTFS download returned no data");
         return new ByteArrayInputStream(zip);
+    }
+
+    /** GET /mtgtfs/vehiclepositions.pb -> live vehicle positions (GTFS-realtime protobuf). Feed to {@code GTFSParser.parse}. */
+    public InputStream getVehiclePositions() {
+        return getRealtimeFeed("/mtgtfs/vehiclepositions.pb");
+    }
+
+    /** GET /mtgtfs/tripupdates.pb -> trip delay/prediction updates (GTFS-realtime protobuf). */
+    public InputStream getTripUpdates() {
+        return getRealtimeFeed("/mtgtfs/tripupdates.pb");
+    }
+
+    /** GET /mtgtfs/alerts.pb -> service alerts (GTFS-realtime protobuf). */
+    public InputStream getAlerts() {
+        return getRealtimeFeed("/mtgtfs/alerts.pb");
+    }
+
+    /** Downloads one realtime protobuf snapshot. Small (tens of KB), so it is buffered whole. */
+    private InputStream getRealtimeFeed(String path) {
+        byte[] feed = webClient.get()
+                .uri(path)
+                .retrieve()
+                .bodyToMono(byte[].class)
+                .timeout(Duration.ofSeconds(10))
+                .block();
+        if (feed == null) throw new IllegalStateException("Realtime feed " + path + " returned no data");
+        return new ByteArrayInputStream(feed);
     }
 
     record RouteResponse(@JsonProperty("route_id") String routeId,

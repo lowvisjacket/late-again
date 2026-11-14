@@ -38,11 +38,9 @@ public class Feature {
     @Column(name = "alert_id")
     private String alertId;
 
-    /** Direction the feature applies to. Optional. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "direction_id")
-    @ToString.Exclude
-    private Direction direction;
+    /** Direction id the feature applies to (0 or 1 in GTFS), read together with {@link #route}. Optional. No foreign key. */
+    @Column(name = "direction_id")
+    private Integer directionId;
 
     /** Geometry type, for example "LineString" or "Point". */
     @Column(name = "geometry_type")

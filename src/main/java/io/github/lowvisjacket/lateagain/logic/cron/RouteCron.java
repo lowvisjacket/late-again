@@ -19,16 +19,18 @@ public class RouteCron {
     private final MetroAPIService metroAPIService;
     private final StopRepository stopRepository;
     private final ShapePointRepository shapePointRepository;
+    private final VehicleCron vehicleCron;
 
-    public RouteCron(MetroAPIService metroAPIService, StopRepository stopRepository, ShapePointRepository shapePointRepository) {
+    public RouteCron(MetroAPIService metroAPIService, StopRepository stopRepository, ShapePointRepository shapePointRepository, VehicleCron vehicleCron) {
         this.metroAPIService = metroAPIService;
         this.stopRepository = stopRepository;
         this.shapePointRepository = shapePointRepository;
+        this.vehicleCron = vehicleCron;
     }
 
     @Scheduled(cron = "0 0 3 * * *")
     @EventListener(ApplicationReadyEvent.class)
-    public void callGetRoutes() {
+    public void callGetRoutes() throws IOException {
         metroAPIService.getRoutes();
         List<Stop> stops = new ArrayList<>();
         List<ShapePoint> shapePoints = new ArrayList<>();
@@ -70,5 +72,6 @@ public class RouteCron {
         }
 
         stopRepository.saveAll(stops);
+        vehicleCron.pollVehicles();
     }
 }

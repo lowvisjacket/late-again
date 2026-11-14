@@ -94,10 +94,21 @@ class SimpleRepositoriesTest extends RepositoryTestBase {
 
     @Test
     void directionRoundTrips() {
-        directions.saveAndFlush(Direction.builder().directionId(0).directionName("Northbound").build());
+        DirectionId key = new DirectionId("5", 0);
+        directions.saveAndFlush(Direction.builder().id(key).directionName("Northbound").build());
         flushAndClear();
 
-        assertThat(directions.findById(0)).get().extracting(Direction::getDirectionName).isEqualTo("Northbound");
+        assertThat(directions.findById(key)).get().extracting(Direction::getDirectionName).isEqualTo("Northbound");
+    }
+
+    @Test
+    void sameDirectionIdOnDifferentRoutesKeepsSeparateNames() {
+        directions.saveAndFlush(Direction.builder().id(new DirectionId("5", 0)).directionName("Northbound").build());
+        directions.saveAndFlush(Direction.builder().id(new DirectionId("6", 0)).directionName("Eastbound").build());
+        flushAndClear();
+
+        assertThat(directions.findById(new DirectionId("5", 0)).orElseThrow().getDirectionName()).isEqualTo("Northbound");
+        assertThat(directions.findById(new DirectionId("6", 0)).orElseThrow().getDirectionName()).isEqualTo("Eastbound");
     }
 
     @Test

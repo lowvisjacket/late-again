@@ -106,25 +106,12 @@ class RelatedRepositoriesTest extends RepositoryTestBase {
     @Test
     void featureLinksRouteAndDirection() {
         Route route = route();
-        Direction direction = em.persist(Direction.builder().directionId(1).directionName("Southbound").build());
         Feature saved = features.saveAndFlush(Feature.builder()
-                .type("Feature").route(route).direction(direction).geometryType("LineString").build());
+                .type("Feature").route(route).directionId(1).geometryType("LineString").build());
         flushAndClear();
 
         Feature found = features.findById(saved.getId()).orElseThrow();
         assertThat(found.getRoute().getId()).isEqualTo("5");
-        assertThat(found.getDirection().getDirectionName()).isEqualTo("Southbound");
-    }
-
-    @Test
-    void deletingDirectionClearsFeatureDirection() {
-        Direction direction = em.persist(Direction.builder().directionId(1).build());
-        Feature saved = features.saveAndFlush(Feature.builder().direction(direction).build());
-        flushAndClear();
-
-        em.remove(em.find(Direction.class, 1));
-        flushAndClear();
-
-        assertThat(features.findById(saved.getId()).orElseThrow().getDirection()).isNull();
+        assertThat(found.getDirectionId()).isEqualTo(1);
     }
 }

@@ -30,7 +30,7 @@ class RelatedRepositoriesTest extends RepositoryTestBase {
 
     @Test
     void locationLinksVehicleAndRoute() {
-        Vehicle vehicle = em.persist(Vehicle.builder().name("1101").build());
+        Vehicle vehicle = em.persist(Vehicle.builder().id("1101").licensePlate("1101").build());
         Route route = route();
         Location saved = locations.saveAndFlush(Location.builder()
                 .vehicle(vehicle).route(route).tripId("T1").locationTime(1_700_000_000L)
@@ -38,7 +38,7 @@ class RelatedRepositoriesTest extends RepositoryTestBase {
         flushAndClear();
 
         Location found = locations.findById(saved.getId()).orElseThrow();
-        assertThat(found.getVehicle().getName()).isEqualTo("1101");
+        assertThat(found.getVehicle().getLicensePlate()).isEqualTo("1101");
         assertThat(found.getRoute().getId()).isEqualTo("5");
         assertThat(found.getBearing()).isEqualTo(90f);
         assertThat(found.getCreatedAt()).isNotNull();

@@ -23,12 +23,12 @@ class SimpleRepositoriesTest extends RepositoryTestBase {
     @Autowired ProblemDetailsRepository problems;
 
     @Test
-    void vehicleGetsGeneratedIdAndTimestamps() {
-        Vehicle saved = vehicles.saveAndFlush(Vehicle.builder().name("1234").description("bus").build());
+    void vehicleKeepsAssignedIdAndGetsTimestamps() {
+        Vehicle saved = vehicles.saveAndFlush(Vehicle.builder().id("1234").licensePlate("1234").description("bus").build());
         flushAndClear();
 
         Vehicle found = vehicles.findById(saved.getId()).orElseThrow();
-        assertThat(found.getName()).isEqualTo("1234");
+        assertThat(found.getLicensePlate()).isEqualTo("1234");
         assertThat(found.getDescription()).isEqualTo("bus");
         assertThat(found.getCreatedAt()).isNotNull();
         assertThat(found.getUpdatedAt()).isNotNull();
@@ -36,7 +36,7 @@ class SimpleRepositoriesTest extends RepositoryTestBase {
 
     @Test
     void vehicleWithoutNameIsRejected() {
-        assertThatThrownBy(() -> vehicles.saveAndFlush(Vehicle.builder().build()))
+        assertThatThrownBy(() -> vehicles.saveAndFlush(Vehicle.builder().id("1234").build()))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

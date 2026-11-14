@@ -4,12 +4,10 @@ import io.github.lowvisjacket.lateagain.data.entity.Vehicle;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
-import java.util.UUID;
-
 /**
- * Spring Data repository for {@link Vehicle} rows, keyed by their generated UUID.
+ * Spring Data repository for {@link Vehicle} rows, keyed by their feed-assigned string id.
  * Standard CRUD methods come from {@link JpaRepository}.
  */
 @Repository
-public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
+public interface VehicleRepository extends JpaRepository<Vehicle, String> {
 }

@@ -7,7 +7,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -22,17 +21,17 @@ class EntityEqualityTest {
     /** One factory per entity: builds an instance with the given id (null means unsaved). */
     static Stream<Arguments> entities() {
         return Stream.of(
-                entity("Vehicle", id -> Vehicle.builder().id(uuid(id)).name("bus").build()),
+                entity("Vehicle", id -> Vehicle.builder().id(str(id)).licensePlate("bus").build()),
                 entity("Route", id -> Route.builder().id(str(id)).agencyId(1).routeLabel("5").build()),
                 entity("Stop", id -> Stop.builder().stopId(lng(id)).latitude(44.9).longitude(-93.2).build()),
-                entity("Location", id -> Location.builder().id(uuid(id)).locationTime(1L).latitude(44.9).longitude(-93.2).build()),
+                entity("Location", id -> Location.builder().id(str(id)).locationTime(1L).latitude(44.9).longitude(-93.2).build()),
                 entity("Agency", id -> Agency.builder().agencyId(intg(id)).agencyName("Metro Transit").build()),
-                entity("AlertMessage", id -> AlertMessage.builder().id(uuid(id)).alertText("closed").build()),
-                entity("Departure", id -> Departure.builder().id(uuid(id)).departureTime(1L).build()),
+                entity("AlertMessage", id -> AlertMessage.builder().id(str(id)).alertText("closed").build()),
+                entity("Departure", id -> Departure.builder().id(str(id)).departureTime(1L).build()),
                 entity("Direction", id -> Direction.builder().directionId(intg(id)).directionName("NB").build()),
-                entity("Feature", id -> Feature.builder().id(uuid(id)).type("Feature").build()),
+                entity("Feature", id -> Feature.builder().id(str(id)).type("Feature").build()),
                 entity("Place", id -> Place.builder().placeCode(str(id)).description("Mall of America").build()),
-                entity("ProblemDetails", id -> ProblemDetails.builder().id(uuid(id)).status(500).build())
+                entity("ProblemDetails", id -> ProblemDetails.builder().id(str(id)).status(500).build())
         );
     }
 
@@ -67,9 +66,9 @@ class EntityEqualityTest {
 
     @Test
     void entityStaysInHashSetAfterIdIsAssigned() {
-        Vehicle vehicle = Vehicle.builder().name("bus").build();
+        Vehicle vehicle = Vehicle.builder().licensePlate("bus").build();
         Set<Vehicle> set = new HashSet<>(Set.of(vehicle));
-        vehicle.setId(UUID.randomUUID());
+        vehicle.setId("1101");
         assertThat(set).contains(vehicle);
     }
 
@@ -82,7 +81,7 @@ class EntityEqualityTest {
     @Test
     void toStringSkipsAssociations() {
         Location location = Location.builder()
-                .vehicle(Vehicle.builder().name("secret-vehicle").build())
+                .vehicle(Vehicle.builder().licensePlate("secret-vehicle").build())
                 .route(Route.builder().routeLabel("secret-route").build())
                 .build();
         assertThat(location.toString()).doesNotContain("secret-vehicle", "secret-route");
@@ -92,10 +91,6 @@ class EntityEqualityTest {
 
     private static Arguments entity(String name, Function<Integer, Object> factory) {
         return Arguments.of(name, factory);
-    }
-
-    private static UUID uuid(Integer n) {
-        return n == null ? null : new UUID(0, n);
     }
 
     private static String str(Integer n) {

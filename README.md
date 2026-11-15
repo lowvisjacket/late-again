@@ -3,7 +3,7 @@
 A live map of every Metro Transit bus and train in Minneapolis and Saint Paul.
 See where your ride is right now, and whether it is running late.
 
-![The map on a desktop: a vehicle is selected, its route is drawn, and the popup shows its schedule status](docs/screenshots/desktop.jpg)
+![A Route 3 vehicle selected: its route is highlighted, vehicles carry delay tags such as +3, and the popup shows speed, schedule status and how many vehicles are live](docs/screenshots/route.png)
 
 <img src="docs/screenshots/phone.jpg" alt="The map on a phone, with the route picker as a bottom sheet" width="300">
 

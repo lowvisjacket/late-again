@@ -1,3 +1,11 @@
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
 spring:
-  application:
-    name: late-again
+  jpa:
+    hibernate:
+      ddl-auto: validate
+      jdbc:
+        batch_size: 100

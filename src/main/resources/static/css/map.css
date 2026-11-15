@@ -1,0 +1,1000 @@
+/* late again: live map styles.
+   Everything floats over the map as "liquid glass": a translucent, blurred
+   surface with a bright top edge. Colours and spacing live in :root so the
+   dark theme only has to swap variables. */
+
+:root {
+  /* colour */
+  --ink: #15172a;
+  --ink-soft: rgba(21, 23, 42, 0.68);
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-solid: rgba(255, 255, 255, 0.86);
+  --glass-edge: rgba(255, 255, 255, 0.72);
+  --glass-sheen: rgba(255, 255, 255, 0.42);
+  --well: rgba(21, 23, 42, 0.07);
+  --accent: #4f3ff0;
+  --live: #12a866;
+  --warn: #d98206;
+  --off: #8a8fa3;
+  --on-ink: #ffffff;
+  --shadow: 0 14px 44px rgba(21, 23, 42, 0.2), 0 2px 8px rgba(21, 23, 42, 0.08);
+  --tile-filter: saturate(0.8);
+
+  /* spacing */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --gutter: 16px;
+
+  /* shape */
+  --r-lg: 28px;
+  --r-md: 16px;
+  --r-sm: 10px;
+  --panel-w: 380px;
+  --blur: blur(22px) saturate(180%);
+
+  /* motion: one easing for everything that is not gesture-driven */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f2f3ff;
+    --ink-soft: rgba(242, 243, 255, 0.72);
+    --glass: rgba(22, 24, 42, 0.62);
+    --glass-solid: rgba(26, 28, 48, 0.9);
+    --glass-edge: rgba(255, 255, 255, 0.16);
+    --glass-sheen: rgba(255, 255, 255, 0.08);
+    --well: rgba(255, 255, 255, 0.1);
+    --accent: #a59cff;
+    --live: #37d98c;
+    --warn: #ffb648;
+    --on-ink: #15172a;
+    --shadow: 0 14px 44px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+    /* Inverting the light tiles gives a usable night map without a second tile server. */
+    --tile-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.88) saturate(0.3);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 100%;
+  line-height: 1.4;
+  color: var(--ink);
+  background: #dfe3ea;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input { font: inherit; color: inherit; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- glass material ---------- */
+
+.glass {
+  isolation: isolate;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--shadow);
+}
+
+/* The diagonal sheen is what makes it read as glass and not just a blurred box. */
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--glass-sheen), transparent 42%);
+  pointer-events: none;
+}
+
+/* ---------- map ---------- */
+
+.map {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: #e6e9ef;
+  font: inherit;
+}
+
+.leaflet-tile-pane { filter: var(--tile-filter); }
+
+.leaflet-container a { color: var(--accent); }
+
+.leaflet-bar {
+  border: 1px solid var(--glass-edge) !important;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  width: 40px; height: 40px;
+  line-height: 40px;
+  background: var(--glass);
+  color: var(--ink);
+  border-bottom-color: var(--well);
+}
+
+.leaflet-bar a:hover { background: var(--glass-solid); }
+.leaflet-bar a.leaflet-disabled { background: var(--glass); color: var(--off); }
+
+.leaflet-right .leaflet-control { margin-right: var(--gutter); }
+.leaflet-bottom .leaflet-control { margin-bottom: var(--s3); }
+
+.leaflet-container .leaflet-control-attribution {
+  margin: 0 var(--gutter) var(--s2) 0;
+  padding: 2px var(--s2);
+  border-radius: 999px;
+  background: var(--glass-solid);
+  color: var(--ink-soft);
+  font-size: 0.6875rem;
+}
+
+/* popups and tooltips share the glass look */
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--glass-solid);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 20px;
+  border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+.leaflet-popup-content { margin: 14px var(--s4); font-size: 0.875rem; line-height: 1.4; min-width: 168px; }
+
+.leaflet-container a.leaflet-popup-close-button {
+  top: 6px; right: 6px;
+  width: 28px; height: 28px;
+  font: 18px/28px system-ui, sans-serif;
+  color: var(--ink-soft);
+  border-radius: 50%;
+}
+
+.leaflet-tooltip {
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--glass-edge);
+  border-radius: 999px;
+  background: var(--glass-solid);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+
+.leaflet-tooltip::before { display: none; }
+
+/* the card shown when a route line is hovered */
+.leaflet-tooltip.route-tip { padding: var(--s3) 14px; border-radius: 18px; font-weight: 500; }
+
+.tip__head { display: flex; align-items: center; gap: var(--s2); font-weight: 700; font-size: 0.9375rem; }
+.tip__line { margin-top: var(--s1); font-size: 0.8125rem; color: var(--ink-soft); }
+
+/* ---------- vehicle markers ---------- */
+
+.veh-icon { background: none; border: 0; }
+
+/* Leaflet positions a marker by setting its transform, so a transition on
+   transform makes each 5-second update glide. map.js removes .map--glide
+   while zooming, otherwise every bus would slide across the screen. */
+.map--glide .veh-icon { transition: transform 1s linear; }
+
+.veh {
+  position: relative;
+  width: 28px; height: 28px;
+  transition: transform 0.25s var(--ease);
+}
+
+.veh__arrow {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--bearing, 0deg));
+  transition: transform 1s linear;
+}
+
+/* white underlay + coloured chevron poking out of the dot */
+.veh__arrow::before,
+.veh__arrow::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%);
+}
+
+.veh__arrow::before { top: -10px; width: 18px; height: 15px; margin-left: -9px; background: #fff; }
+.veh__arrow::after { top: -7px; width: 12px; height: 10px; margin-left: -6px; background: var(--c); }
+
+.veh--no-bearing .veh__arrow { display: none; }
+
+.veh__dot {
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(21, 23, 42, 0.38);
+}
+
+/* Schedule tag: "+3" = three minutes late, "−2" = two early. It is deliberately
+   neutral (white, dark text): the sign and number carry the meaning, so it works
+   without colour vision and the route colour stays the loudest thing on the marker. */
+.veh__tag {
+  position: absolute;
+  top: -7px; left: 17px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #fff;
+  color: #15172a;
+  font-size: 0.625rem;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 3px rgba(21, 23, 42, 0.35);
+  animation: tag-in 0.3s var(--ease);
+}
+
+.veh__tag[hidden] { display: none; }
+
+@keyframes tag-in {
+  from { opacity: 0; transform: scale(0.6); }
+}
+
+/* keyboard focus ring; the square marker box itself stays invisible */
+.veh-icon:focus { outline: none; }
+.veh-icon:focus-visible .veh__dot { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* three characters only just fit */
+.veh--tight .veh__dot { font-size: 0.5625rem; }
+
+/* zoomed far out: shrink to plain dots so hundreds of buses stay readable */
+.map--far .veh { transform: scale(0.5); }
+.map--far .veh__dot { font-size: 0; }
+.map--far .veh__tag { display: none; }
+
+/* ---------- popup content ---------- */
+
+.pop__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding-right: 26px; /* keeps long names out from under the popup's close button */
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.pop__rows { margin: var(--s2) 0 0; display: grid; grid-template-columns: auto 1fr; gap: 2px var(--s4); }
+.pop__rows dt { color: var(--ink-soft); }
+.pop__rows dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.pop__route { margin: var(--s2) 0 0; padding-top: var(--s2); border-top: 1px solid var(--well); max-width: 15rem; }
+
+.pop__age { margin: var(--s2) 0 0; color: var(--ink-soft); font-size: 0.8125rem; }
+
+/* ---------- route details (popup on desktop, modal on phones) ---------- */
+
+.detail__sum { margin: var(--s2) 0 0; color: var(--ink-soft); }
+
+.detail__list { margin: var(--s3) 0 0; padding: 0; list-style: none; }
+
+.detail__list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 4.5em;
+  gap: var(--s3);
+  padding: 6px 0;
+  border-top: 1px solid var(--well);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail__list li > :first-child { font-weight: 600; }
+.detail__list li > :last-child { text-align: right; color: var(--ink-soft); }
+
+.modal {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: auto;
+  max-width: 440px;
+  max-height: 80dvh;
+  margin: 0 auto calc(var(--gutter) + env(safe-area-inset-bottom));
+  padding: 20px;
+  overflow-y: auto;
+  border-radius: var(--r-lg);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  /* a modal sits over everything, so it gets the heavier, more solid glass */
+  background: var(--glass-solid);
+  transition: transform 0.35s var(--ease), opacity 0.25s ease;
+}
+
+@media (max-width: 472px) { .modal { margin-inline: var(--gutter); } }
+
+/* arrives from the bottom edge, where the sheet lives */
+@starting-style {
+  .modal[open] { transform: translateY(32px); opacity: 0; }
+}
+
+.modal::backdrop { background: rgba(21, 23, 42, 0.38); }
+
+.modal .pop__head { padding-right: 0; font-size: 1.125rem; }
+.modal .btn { width: 100%; margin-top: var(--s4); }
+
+/* ---------- route badge (shared by picker and popup) ---------- */
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px; height: 28px;
+  padding: 0 var(--s2);
+  border-radius: var(--r-sm);
+  background: var(--c, var(--off));
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap; /* a long label must never wrap or spill out of the badge */
+}
+
+/* In the rankings the badge fills its grid column, with a smaller font so words like "Orange" fit centred. */
+.rank__row .badge { width: 100%; min-width: 0; padding: 0 4px; font-size: 0.75rem; overflow: hidden; }
+
+/* ---------- status pill ---------- */
+
+.status {
+  position: fixed;
+  z-index: 1100;
+  top: var(--gutter); right: var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 14px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.status__dot {
+  position: relative;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--off);
+}
+
+.status__dot[data-state="live"] { background: var(--live); }
+.status__dot[data-state="reconnecting"] { background: var(--warn); }
+
+/* one ripple per update that arrives: a heartbeat you can trust, not a looping decoration */
+.status__dot.is-beat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  animation: beat 0.9s ease-out;
+}
+
+@keyframes beat {
+  from { transform: scale(1); opacity: 0.6; }
+  to { transform: scale(3.2); opacity: 0; }
+}
+
+.status__age { color: var(--ink-soft); font-weight: 500; }
+.status__age:not(:empty) { padding-left: var(--s2); border-left: 1px solid var(--well); }
+
+/* ---------- empty state ---------- */
+
+.empty {
+  position: fixed;
+  z-index: 1050;
+  left: calc(50% + (var(--panel-w) + var(--gutter)) / 2);
+  bottom: 40px;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 2px;
+  max-width: min(340px, calc(100vw - 2 * var(--gutter)));
+  padding: var(--s3) 20px;
+  border-radius: 22px;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.empty[hidden] { display: none; }
+.empty strong { font-size: 1rem; letter-spacing: -0.01em; }
+.empty span { color: var(--ink-soft); }
+
+/* ---------- panel (desktop: floating sidebar) ---------- */
+
+.panel {
+  position: fixed;
+  z-index: 1100;
+  top: var(--gutter); bottom: var(--gutter); left: var(--gutter);
+  width: var(--panel-w);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-lg);
+  transition: transform 0.45s var(--ease), opacity 0.3s ease, visibility 0s;
+}
+
+.panel__head { padding: 18px 20px var(--s3) 68px; }
+
+/* Desktop: the panel's right edge is a handle. sheet.js moves --panel-w while it is dragged. */
+.panel__resize {
+  position: absolute;
+  z-index: 3;
+  top: var(--r-lg); bottom: var(--r-lg); right: -6px;
+  width: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+/* a small grip that only shows when the edge is pointed at, focused or dragged */
+.panel__resize::after {
+  content: "";
+  position: absolute;
+  top: 50%; left: 4px;
+  width: 4px; height: 44px;
+  margin-top: -22px;
+  border-radius: 2px;
+  background: var(--ink-soft);
+  opacity: 0;
+  transition: opacity 0.2s ease, height 0.3s var(--ease), margin-top 0.3s var(--ease);
+}
+
+.panel__resize:hover::after, .panel__resize:focus-visible::after { opacity: 0.7; }
+.panel__resize.is-dragging::after { opacity: 1; height: 64px; margin-top: -32px; background: var(--accent); }
+.panel__resize:focus-visible { outline: none; }
+
+.brand__name {
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.brand__line { margin: 2px 0 0; font-size: 0.8125rem; color: var(--ink-soft); }
+
+.panel__grabber { display: none; }
+
+.panel__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* round button that hides and shows the panel on desktop */
+.fab {
+  position: fixed;
+  z-index: 1110;
+  top: calc(var(--gutter) + 14px); left: calc(var(--gutter) + 14px);
+  width: 40px; height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.1s ease-out, background 0.2s ease;
+}
+
+.fab:active { transform: scale(0.94); }
+
+/* while the panel is open the button sits inside it, so it drops its own glass */
+.fab[aria-expanded="true"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.fab[aria-expanded="true"]::before { display: none; }
+.fab[aria-expanded="true"]:hover { background: var(--well); }
+
+/* ---------- tabs: Routes / On-time rankings ---------- */
+
+.tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: none;
+  margin: 0 var(--s4) var(--s3);
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--well);
+}
+
+/* The thumb is a small piece of glass that slides under the chosen tab. */
+.tabs__thumb {
+  position: absolute;
+  top: 3px; bottom: 3px; left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 11px;
+  background: var(--glass-solid);
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 2px 8px rgba(21, 23, 42, 0.14);
+  transition: transform 0.4s var(--ease);
+}
+
+.tabs[data-tab="rank"] .tabs__thumb { transform: translateX(100%); }
+
+.tabs__tab {
+  position: relative; /* above the thumb */
+  min-height: 38px;
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.1s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabs__tab[aria-selected="true"] { color: var(--ink); }
+.tabs__tab:active { transform: scale(0.97); }
+
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.view[hidden] { display: none; }
+
+/* ---------- on-time rankings ---------- */
+
+.rank-intro { padding: 0 20px var(--s3); }
+
+.rank-intro__title { margin: 0; font-size: 1.125rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+
+.rank-intro__line { margin: 2px 0 0; font-size: 0.8125rem; color: var(--ink-soft); }
+
+/* z-index keeps an open menu above the list below it */
+.rank-filters { position: relative; z-index: 2; display: flex; gap: var(--s2); padding: 0 var(--s4) var(--s2); }
+
+/* ---------- dropdown (pick.js) ---------- */
+
+.pick { position: relative; flex: 1; min-width: 0; }
+
+.pick__button {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
+  width: 100%; height: 40px; padding: 0 var(--s3);
+  border: 0; border-radius: 12px; background: var(--well); color: var(--ink);
+  font-size: 0.875rem; font-weight: 600; text-align: left; cursor: pointer;
+  transition: transform 0.1s ease-out, background 0.2s ease;
+}
+.pick__button:active { transform: scale(0.97); }
+.pick__button[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--well)); }
+.pick__value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick__chevron { flex: none; color: var(--ink-soft); transition: transform 0.3s var(--ease); }
+.pick__button[aria-expanded="true"] .pick__chevron { transform: rotate(180deg); }
+
+/* The menu is its own piece of glass. It grows out of the button it belongs to. */
+.pick__menu {
+  position: absolute; z-index: 5; top: calc(100% + 6px); left: 0;
+  min-width: 100%; width: max-content; max-width: 280px;
+  margin: 0; padding: 6px; list-style: none;
+  border-radius: 18px;
+  background: var(--glass-solid);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-sheen), var(--shadow);
+  transform-origin: top left;
+  transition: opacity 0.18s ease, transform 0.3s var(--ease), filter 0.3s var(--ease), visibility 0s;
+}
+.pick--end .pick__menu { left: auto; right: 0; transform-origin: top right; }
+.pick__menu[hidden] {
+  display: block; visibility: hidden; opacity: 0; transform: scale(0.9); filter: blur(6px); pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.18s ease, filter 0.18s ease, visibility 0s 0.18s;
+}
+
+.pick__option {
+  display: flex; align-items: center; gap: var(--s2);
+  min-height: 40px; padding: 0 var(--s3) 0 var(--s2);
+  border-radius: 12px; font-size: 0.9375rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.pick__option small { margin-left: auto; padding-left: var(--s4); font-size: 0.8125rem; font-weight: 500; color: var(--ink-soft); }
+.pick__option.is-active { background: var(--well); }
+.pick__option::before { /* tick, only drawn on the chosen option */
+  content: ""; flex: none; width: 16px; height: 16px;
+  background: var(--accent); opacity: 0;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.2 3.2L13 5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.2 3.2L13 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pick__option[aria-selected="true"]::before { opacity: 1; }
+.pick__option[aria-selected="true"] { color: var(--accent); }
+
+/* Column headings and rows share one grid so the numbers line up. */
+.rank-cols, .rank__row {
+  display: grid;
+  grid-template-columns: 22px 56px minmax(0, 1fr) 56px 80px;
+  align-items: center;
+  column-gap: var(--s2);
+}
+
+.rank-cols {
+  padding: var(--s1) 20px 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.rank-cols[hidden] { display: none; }
+
+/* Rows have a badge and a name where the headings have one "Route", so it covers both columns. */
+.rank-cols__route { grid-column: span 2; }
+
+.rank-cols__sort {
+  justify-self: end;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  /* wraps instead of spilling into the next heading when the column is narrow */
+  max-width: 100%;
+  line-height: 1.1;
+  text-align: right;
+  cursor: pointer;
+}
+
+.rank-cols__sort[aria-pressed="true"] { color: var(--ink); font-weight: 800; }
+/* The arrow says which way the column is sorted; screen readers get aria-pressed instead. */
+.rank-cols__sort[data-dir="desc"]::after { content: " ↓"; }
+.rank-cols__sort[data-dir="asc"]::after { content: " ↑"; }
+
+.rank-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--s2) var(--s2) var(--s5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 24px), transparent);
+}
+
+/* A classic scrollbar (Windows, or a mouse on a Mac) would take width from the rows but not from the
+   headings above them, pushing the columns out of line. The fade at the bottom already says "there is more". */
+.rank-scroll { scrollbar-width: none; }
+.rank-scroll::-webkit-scrollbar { display: none; }
+
+.ranks { margin: 0; padding: 0; list-style: none; }
+
+.rank + .rank { margin-top: 2px; }
+
+/* Each row is filled with its route colour up to its on-time share, like liquid in a glass tube.
+   The share is also written as a number, so the fill is never the only cue. */
+.rank__row {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--s2) var(--s3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.1s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rank__row::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill);
+  border-radius: var(--r-md);
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--c) 8%, transparent),
+    color-mix(in srgb, var(--c) 24%, transparent));
+  box-shadow: inset 0 1px 0 var(--glass-sheen);
+  transition: background 0.2s ease;
+  animation: fill-in 0.6s var(--ease) backwards;
+}
+
+.rank__row > * { position: relative; } /* text sits above the fill */
+
+.rank__row:hover::before {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--c) 16%, transparent),
+    color-mix(in srgb, var(--c) 36%, transparent));
+}
+
+.rank__row:active { transform: scale(0.98); }
+.rank__row:focus-visible { outline-offset: -2px; }
+
+@keyframes fill-in { from { width: 0; } }
+
+.rank__place { font-size: 0.8125rem; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+.rank__name { min-width: 0; display: flex; flex-direction: column; }
+
+.rank__label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.rank__award { font-size: 0.6875rem; font-weight: 700; color: var(--live); line-height: 1.2; white-space: nowrap; }
+
+.rank__share { justify-self: end; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+.rank__delay { justify-self: end; font-size: 0.8125rem; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.rank-thin { margin: var(--s3) var(--s3) 0; font-size: 0.8125rem; color: var(--ink-soft); }
+.rank-thin[hidden] { display: none; }
+.rank-thin summary { min-height: 32px; font-weight: 700; cursor: pointer; }
+.rank-thin p { margin: 0; }
+
+.rank-note {
+  margin: var(--s4) var(--s2) 0;
+  padding: var(--s3) 14px;
+  border-radius: var(--r-md);
+  background: var(--well);
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.rank-note strong { display: block; color: var(--ink); }
+.rank-note__credit { display: block; margin-top: var(--s2); }
+
+/* ---------- search ---------- */
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 var(--s4) var(--s2);
+  padding: 0 var(--s3);
+  height: 44px;
+  border-radius: 14px;
+  background: var(--well);
+  color: var(--ink-soft);
+}
+
+.search:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 1rem; /* 16px keeps iOS from zooming the page on focus */
+  outline: none;
+}
+
+.search input::placeholder { color: var(--ink-soft); }
+
+.panel__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: 0 20px;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.link-btn {
+  padding: var(--s1) var(--s2);
+  margin-right: calc(-1 * var(--s2));
+  border: 0;
+  border-radius: var(--s2);
+  background: none;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.link-btn[hidden] { display: none; }
+
+/* ---------- route list ---------- */
+
+.routes {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--s2) var(--s2) var(--s5);
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* soft fade where rows slide under the header, instead of a hard divider */
+  -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 24px), transparent);
+}
+
+.route[hidden] { display: none; }
+
+.route__check { position: absolute; opacity: 0; pointer-events: none; }
+
+.route__label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 48px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.1s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.route__label:hover { background: var(--well); }
+.route__label:active { transform: scale(0.98); }
+
+.route__check:focus-visible + .route__label { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.route__check:checked + .route__label { background: color-mix(in srgb, var(--c) 18%, transparent); }
+
+.route__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.route__note { font-size: 0.75rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.route__tick {
+  position: relative;
+  width: 22px; height: 22px;
+  border: 1.5px solid var(--off);
+  border-radius: 50%;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.route__check:checked + .route__label .route__tick { background: var(--c); border-color: var(--c); }
+
+.route__check:checked + .route__label .route__tick::after {
+  content: "";
+  position: absolute;
+  left: 6.5px; top: 3px;
+  width: 5px; height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* ---------- messages inside the panel ---------- */
+
+.notice { padding: var(--s5) 20px; text-align: center; color: var(--ink-soft); font-size: 0.9375rem; }
+.notice[hidden] { display: none; }
+.notice p { margin: 0 0 var(--s3); }
+
+.btn {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease-out;
+}
+
+.btn:active { transform: scale(0.97); }
+.btn[hidden] { display: none; }
+
+/* ---------- desktop only: closed panel slides out the way it came in ---------- */
+
+@media (min-width: 721px) {
+  .panel.is-closed {
+    transform: translateX(calc(-100% - 2 * var(--gutter)));
+    opacity: 0;
+    visibility: hidden; /* also removes it from the tab order */
+    transition: transform 0.45s var(--ease), opacity 0.3s ease, visibility 0s 0.45s;
+  }
+}
+
+/* ---------- phone: the panel becomes a bottom sheet ---------- */
+
+@media (max-width: 720px) {
+  :root { --peek: 164px; }
+
+  .fab { display: none; }
+
+  .status { left: 50%; right: auto; transform: translateX(-50%); }
+
+  .empty { left: 50%; top: 64px; bottom: auto; }
+
+  /* sheet.js writes --sheet-y (how far the sheet is pushed down) on every frame of a drag */
+  .panel {
+    top: auto; left: 0; right: 0; bottom: 0;
+    width: auto;
+    height: calc(100dvh - 68px);
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    border-bottom: 0;
+    transform: translateY(var(--sheet-y, calc(100% - var(--peek))));
+    transition: none;
+    will-change: transform;
+  }
+
+  .panel__head {
+    padding: 0 20px var(--s3);
+    touch-action: none; /* we handle the drag ourselves */
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: grab;
+  }
+
+  .panel__resize { display: none; } /* the sheet is resized by dragging it up and down instead */
+
+  .panel__grabber {
+    display: block;
+    width: 100%; height: 26px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: grab;
+  }
+
+  .panel__grabber::before {
+    content: "";
+    display: block;
+    width: 38px; height: 5px;
+    margin: 0 auto;
+    border-radius: 3px;
+    background: var(--off);
+  }
+
+  .panel__grabber:focus-visible { outline-offset: -4px; border-radius: var(--r-lg); }
+
+  /* the part of the sheet below the screen edge still needs to be scrollable into view */
+  .routes { padding-bottom: calc(var(--sheet-rest, 0px) + var(--s5) + env(safe-area-inset-bottom)); }
+  .rank-scroll { padding-bottom: calc(var(--sheet-rest, 0px) + var(--s5) + env(safe-area-inset-bottom)); }
+
+  .leaflet-control-zoom { display: none; }
+
+  /* keep the OpenStreetMap credit visible above the resting sheet */
+  .leaflet-bottom { bottom: var(--peek); }
+}
+
+/* ---------- user preferences ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: var(--glass-solid); --blur: none; }
+}
+
+@media (prefers-contrast: more) {
+  :root { --glass: var(--glass-solid); --glass-edge: var(--ink); --ink-soft: var(--ink); --blur: none; }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass: var(--glass-solid); }
+}

@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Internal Docs ###
+ROADMAP.md
+.mcp.json
+.claude
+
+

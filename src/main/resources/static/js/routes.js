@@ -1,10 +1,12 @@
 // The route picker: list, search, checkboxes, and the lines drawn for checked routes.
 /* global L */
-import { el, getJson, routeColor, badgeText, routeName, byLabel, formatAge, formatSpeed } from './util.js';
+import { el, getJson, routeColor, badgeText, routeName, byLabel, formatAge, formatSpeed, formatDelay } from './util.js';
 
 const LIST = new Intl.ListFormat('en', { type: 'conjunction' }); // "a, b and c"
 const MAX_LISTED = 8; // vehicles listed in the route details
 const LINE = 4; // route line thickness in pixels
+const VEHICLE_POPUP_ROOM = 200; // the same, for the smaller vehicle popup
+const POPUP_ROOM = 320; // pixels kept free above a framed route for the details popup
 
 export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange }) {
   const rows = new Map();     // route id -> { route, li, check, note, status, live }
@@ -12,11 +14,16 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
   const shapes = new Map();   // route id -> Promise of shapes (or null for "no shape data")
   const layers = new Map();   // route id -> the Leaflet layer currently on the map
   let detail = null;          // the open route details: { id, refresh, close }
+  let preview = null;         // the route shown because one of its vehicles is open: { id, layer }
 
   els.dialogClose.addEventListener('click', () => els.dialog.close());
   // A click on the dimmed area around the dialog lands on the <dialog> element itself.
   els.dialog.addEventListener('click', (e) => { if (e.target === els.dialog) els.dialog.close(); });
-  els.dialog.addEventListener('close', () => { detail = null; });
+  els.dialog.addEventListener('close', () => {
+    const id = detail?.id;
+    detail = null;
+    highlight(id, false); // back to a normal line
+  });
 
   els.search.addEventListener('input', applySearch);
   els.retry.addEventListener('click', load);
@@ -150,7 +157,10 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
     group.bindTooltip(() => buildRouteCard(id), { sticky: true, direction: 'top', offset: [0, -10], className: 'route-tip' });
     group.on('mouseover', () => highlight(id, true));
     group.on('mouseout', () => highlight(id, false));
-    group.on('click', (e) => openDetail(id, e.latlng));
+    group.on('click', () => {
+      frameRoute(id);
+      openDetail(id);
+    });
 
     group.addTo(map);
     layers.set(id, group);
@@ -174,11 +184,30 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
     map.flyToBounds(all, { ...padding, maxZoom: map.getZoom(), duration: 0.6 });
   }
 
+  /**
+   * Move and zoom the map so one whole route fits in the part that is not covered by
+   * the panel. On desktop some extra room is kept above it, because the details popup
+   * opens upwards from the top of the route (see popupAnchor).
+   */
+  function frameRoute(id, room = POPUP_ROOM) {
+    const group = layers.get(id) ?? (preview?.id === id ? preview.layer : null);
+    if (!group) return;
+    const padding = getFitPadding();
+    const popupRoom = isPhone() ? 0 : Math.min(room, map.getSize().y / 3);
+    map.flyToBounds(group.getBounds(), {
+      paddingTopLeft: [padding.paddingTopLeft[0], padding.paddingTopLeft[1] + popupRoom],
+      paddingBottomRight: padding.paddingBottomRight,
+      duration: 0.6,
+    });
+  }
+
+  /** Thicken a route's line. The route whose details are open stays thick until they close. */
   function highlight(id, on) {
     const group = layers.get(id);
     if (!group) return;
-    group.setStyle({ weight: on ? LINE + 3 : LINE });
-    if (on) group.bringToFront();
+    const thick = on || detail?.id === id || preview?.id === id;
+    group.setStyle({ weight: thick ? LINE + 3 : LINE });
+    if (thick) group.bringToFront();
   }
 
   /** Badge + name, the heading used by the hover card and the details view. */
@@ -206,11 +235,11 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
   }
 
   /**
-   * Clicking a line opens its details: a map popup where there is room, and a modal
+   * Clicking a line frames the whole route (see frameRoute) and opens its details: a map popup where there is room, and a modal
    * dialog on phones, where a popup would be tiny and half hidden by the sheet.
    * <dialog>.showModal() gives us the focus trap, Escape to close and the dimmed backdrop.
    */
-  function openDetail(id, latlng) {
+  function openDetail(id) {
     layers.get(id)?.closeTooltip();
     if (isPhone()) {
       const refresh = () => els.dialogBody.replaceChildren(buildDetail(id));
@@ -219,11 +248,83 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
       els.dialog.showModal();
       detail = { id, refresh, close: () => els.dialog.close() };
     } else {
-      const popup = L.popup({ maxWidth: 300, minWidth: 220 }).setLatLng(latlng).setContent(buildDetail(id)).openOn(map);
+      const popup = L.popup({ maxWidth: 300, minWidth: 220, autoPan: false }) // no auto-pan: frameRoute is already moving the map
+       .setLatLng(popupAnchor(id)).setContent(buildDetail(id)).openOn(map);
       const mine = { id, refresh: () => popup.setContent(buildDetail(id)), close: () => popup.remove() };
-      popup.on('remove', () => { if (detail === mine) detail = null; });
+      popup.on('remove', () => {
+        if (detail === mine) detail = null;
+        highlight(id, false); // stays thick if newer details for the same route are open
+      });
       detail = mine;
+      // Safety net for small windows: once the map has settled, nudge it if the popup is still cut off.
+      map.once('moveend', () => keepPopupClear(popup));
     }
+    highlight(id, true); // keep the clicked line thick while its details are open
+  }
+
+  /**
+   * Where the details popup points: the middle of the route's top edge. frameRoute leaves
+   * free space exactly there, so the popup sits above the line instead of covering it.
+   */
+  function popupAnchor(id) {
+    const bounds = layers.get(id).getBounds();
+    return [bounds.getNorth(), bounds.getCenter().lng];
+  }
+
+  /**
+   * A vehicle's popup was opened: show the line it is running on, thick, and fit the map
+   * to it. If the route is not checked in the picker, the line is only borrowed: it is
+   * drawn now and taken away again by hidePreview() when the popup closes.
+   */
+  async function showPreview(id, popup) {
+    hidePreview();
+    const mine = { id, layer: null };
+    preview = mine;
+    highlight(id, true);
+
+    if (!layers.has(id)) {
+      let data = null;
+      try {
+        data = await fetchShapes(id);
+      } catch (err) {
+        console.warn(`Could not load shapes for route ${id}`, err);
+      }
+      // While we waited, the popup may have closed or the user may have checked the route.
+      if (preview !== mine || data === null) return;
+      if (!layers.has(id)) {
+        mine.layer = L.featureGroup().addTo(map);
+        for (const shape of data) {
+          L.polyline(shape.points, { color: routeColor(id), weight: LINE + 3, opacity: 0.95, interactive: false }).addTo(mine.layer);
+        }
+      }
+    }
+
+    frameRoute(id, VEHICLE_POPUP_ROOM);
+    map.once('moveend', () => keepPopupClear(popup));
+  }
+
+  function hidePreview() {
+    if (!preview) return;
+    const { id, layer } = preview;
+    preview = null;
+    layer?.remove();
+    highlight(id, false);
+  }
+
+  /** Slide the map just far enough that the popup is not hidden by the panel or cut off by an edge. */
+  function keepPopupClear(popup) {
+    const node = popup.getElement();
+    if (!node || !map.hasLayer(popup)) return;
+    const box = node.getBoundingClientRect();
+    const view = map.getContainer().getBoundingClientRect();
+    const padding = getFitPadding();
+    const left = view.left + padding.paddingTopLeft[0];
+    const top = view.top + padding.paddingTopLeft[1];
+    const right = view.right - padding.paddingBottomRight[0];
+    // Negative = the popup pokes out on the left/top, positive = on the right.
+    const dx = box.left < left ? box.left - left : Math.max(0, box.right - right);
+    const dy = Math.min(0, box.top - top);
+    if (dx || dy) map.panBy([dx, dy]);
   }
 
   function buildDetail(id) {
@@ -240,8 +341,8 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
         const item = el('li');
         item.append(
           el('span', '', v.direction ?? 'Direction unknown'),
+          el('span', '', formatDelay(v.delaySeconds)),
           el('span', '', formatSpeed(v.speed)),
-          el('span', '', formatAge(Date.now() / 1000 - v.time)),
         );
         list.append(item);
       }
@@ -282,6 +383,8 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
 
   return {
     load,
+    showPreview,
+    hidePreview,
     /** The label to show for a route id, falling back to the id itself. */
     labelFor(id) {
       return rows.get(id)?.route.label ?? id;

@@ -60,6 +60,9 @@ const vehicles = initVehicles({
   },
   labelFor: (id) => routes.labelFor(id),
   onLive: (summary) => routes.setLive(summary),
+  // Opening a vehicle's popup shows its whole route; closing it puts the map back as it was drawn.
+  onOpen: (routeId, popup) => routes.showPreview(routeId, popup),
+  onClose: () => routes.hidePreview(),
 });
 
 const routes = initRoutes({

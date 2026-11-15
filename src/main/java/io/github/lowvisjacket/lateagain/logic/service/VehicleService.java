@@ -24,16 +24,20 @@ public class VehicleService {
     private record Subscriber(SseEmitter emitter, String routeId) {}
 
     private final LocationRepository locationRepository;
+    private final DelayStore delayStore;
     private final List<Subscriber> subscribers = new CopyOnWriteArrayList<>();
 
-    public VehicleService(LocationRepository locationRepository) {
+    public VehicleService(LocationRepository locationRepository, DelayStore delayStore) {
         this.locationRepository = locationRepository;
+        this.delayStore = delayStore;
     }
 
     /** Latest position of every live vehicle, optionally only for one route (routeId may be null). */
     public List<VehicleDto> getLive(String routeId) {
         long since = Instant.now().getEpochSecond() - LIVE_SECONDS;
-        return locationRepository.findLatestPerVehicle(since, routeId).stream().map(VehicleDto::from).toList();
+        return locationRepository.findLatestPerVehicle(since, routeId).stream()
+                .map(v -> VehicleDto.from(v, delayStore.getDelay(v.getTripId())))
+                .toList();
     }
 
     /** Opens a stream: sends the current snapshot at once, then a new one on every push. */

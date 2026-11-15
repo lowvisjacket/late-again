@@ -1,13 +1,14 @@
 // Live vehicles: one Server-Sent Events stream, one marker per vehicle, plus the status pill.
 /* global L */
-import { el, routeColor, badgeText, markerText, routeName, formatAge, formatSpeed } from './util.js';
+import { el, routeColor, badgeText, markerText, routeName, formatAge, formatSpeed, formatDelay, delayTag } from './util.js';
 
 const STREAM_URL = '/api/v1/vehicles/stream';
 const RETRY_MS = 5000;
+const LIST = new Intl.ListFormat('en', { type: 'conjunction' }); // "a, b and c"
 
-export function initVehicles({ map, els, labelFor, onLive }) {
+export function initVehicles({ map, els, labelFor, onLive, onOpen, onClose }) {
   const layer = L.layerGroup().addTo(map);
-  const markers = new Map(); // vehicleId -> { marker, root, arrow, dot, data, angle }
+  const markers = new Map(); // vehicleId -> { marker, root, arrow, dot, tag, data, angle }
   let snapshot = null;       // latest full list from the stream; null until the first event
   let filter = new Set();    // checked route ids; empty means "show everything"
   let state = 'connecting';
@@ -16,8 +17,15 @@ export function initVehicles({ map, els, labelFor, onLive }) {
   let rover = null;          // the one vehicle that Tab lands on (see "keyboard" below)
   const entryOf = new WeakMap(); // marker element -> its entry, for keyboard events
 
-  map.on('popupopen', (e) => { openEntry = e.popup._source?.vehicleEntry ?? null; });
-  map.on('popupclose', () => { openEntry = null; });
+  map.on('popupopen', (e) => {
+    openEntry = e.popup._source?.vehicleEntry ?? null;
+    // Tell the route layer, so it can show the line this vehicle is running on.
+    if (openEntry && openEntry.data.routeId != null) onOpen(openEntry.data.routeId, e.popup);
+  });
+  map.on('popupclose', (e) => {
+    if (e.popup._source?.vehicleEntry) onClose();
+    openEntry = null;
+  });
 
   connect();
   setInterval(tick, 1000);
@@ -91,7 +99,10 @@ export function initVehicles({ map, els, labelFor, onLive }) {
     const root = el('div', 'veh');
     const arrow = el('span', 'veh__arrow');
     const dot = el('span', 'veh__dot');
-    root.append(arrow, dot);
+    const tag = el('span', 'veh__tag');
+    tag.setAttribute('aria-hidden', 'true'); // the delay is already in the marker's aria-label
+    tag.hidden = true; // empty until paint() finds a delay worth showing
+    root.append(arrow, dot, tag);
 
     const marker = L.marker([v.latitude, v.longitude], {
       icon: L.divIcon({ className: 'veh-icon', html: root, iconSize: [28, 28] }),
@@ -103,7 +114,7 @@ export function initVehicles({ map, els, labelFor, onLive }) {
     node.setAttribute('aria-describedby', 'vehicle-keys-hint');
     node.tabIndex = -1; // focusable by script and click, but skipped by Tab
 
-    const entry = { marker, node, root, arrow, dot, data: v, angle: 0 };
+    const entry = { marker, node, root, arrow, dot, tag, data: v, angle: 0 };
     entryOf.set(node, entry);
     marker.vehicleEntry = entry;
     // A function, so the popup is only built when opened and always shows current data.
@@ -124,6 +135,14 @@ export function initVehicles({ map, els, labelFor, onLive }) {
       const text = v.routeId == null ? '' : markerText(labelFor(v.routeId));
       entry.dot.textContent = text;
       entry.root.classList.toggle('veh--tight', text.length === 3);
+    }
+
+    // Schedule tag: "+3", "−2", or nothing. Written only when it changes, so the
+    // little pop animation in map.css plays for a real change and not every 5 seconds.
+    const tagText = delayTag(v.delaySeconds);
+    if (entry.tag.textContent !== tagText) {
+      entry.tag.textContent = tagText;
+      entry.tag.hidden = tagText === '';
     }
 
     entry.node.setAttribute('aria-label', describe(v));
@@ -149,18 +168,32 @@ export function initVehicles({ map, els, labelFor, onLive }) {
     rows.append(
       el('dt', '', 'Direction'), el('dd', '', v.direction ?? '-'),
       el('dt', '', 'Speed'), el('dd', '', formatSpeed(v.speed)),
+      el('dt', '', 'Schedule'), el('dd', '', formatDelay(v.delaySeconds)),
     );
 
-    box.append(head, rows, el('p', 'pop__age', `updated ${formatAge(Date.now() / 1000 - v.time)}`));
+    box.append(head, rows);
+    if (v.routeId != null) box.append(el('p', 'pop__route', routeSummary(v.routeId)));
+    box.append(el('p', 'pop__age', `updated ${formatAge(Date.now() / 1000 - v.time)}`));
     return box;
   }
 
-  /** What a screen reader says for a marker: "Route 5 vehicle, northbound, 19 mph". */
+  /** One line about the vehicle's whole route: "4 vehicles live on this route, running eastbound and westbound." */
+  function routeSummary(routeId) {
+    const info = summariseByRoute(snapshot ?? []).get(routeId);
+    const count = info?.count ?? 0;
+    let text = count === 1 ? 'The only vehicle live on this route' : `${count} vehicles live on this route`;
+    if (info?.directions.size) text += `, running ${LIST.format([...info.directions].sort()).toLowerCase()}`;
+    return `${text}.`;
+  }
+
+  /** What a screen reader says for a marker: "Route 5 vehicle, northbound, 19 mph, 3 min late". */
   function describe(v) {
     const name = v.routeId == null ? 'Vehicle with no route' : `${routeName(labelFor(v.routeId))} vehicle`;
     const heading = v.direction ? `, ${v.direction.toLowerCase()}` : '';
     const speed = v.speed == null ? 'speed unknown' : formatSpeed(v.speed);
-    return `${name}${heading}, ${speed}`;
+    // "No estimate" is left out: it would be read aloud for most vehicles and says nothing.
+    const delay = v.delaySeconds == null ? '' : `, ${formatDelay(v.delaySeconds).toLowerCase()}`;
+    return `${name}${heading}, ${speed}${delay}`;
   }
 
   // ----- keyboard -----

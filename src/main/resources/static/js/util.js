@@ -85,6 +85,35 @@ export function formatSpeed(metresPerSecond) {
 }
 
 /**
+ * `delaySeconds` from the server: positive = late, negative = early, 0 = on time,
+ * and null (or missing) = the agency gave no estimate. Null is "unknown", never "on time",
+ * so this is checked first and explicitly: `!seconds` would also catch a real 0.
+ */
+function hasDelay(seconds) {
+  return seconds != null && Number.isFinite(seconds);
+}
+
+/** Words for the popup: "No estimate", "On time", "3 min late", "2 min early", "1 hr+ late". */
+export function formatDelay(seconds) {
+  if (!hasDelay(seconds)) return 'No estimate';
+  if (Math.abs(seconds) < 60) return 'On time';
+  const minutes = Math.round(Math.abs(seconds) / 60);
+  const amount = minutes >= 60 ? '1 hr+' : `${minutes} min`;
+  return `${amount} ${seconds > 0 ? 'late' : 'early'}`;
+}
+
+/**
+ * The tiny tag on a marker: "+3" late, "−2" early, "+1h" for an hour or more.
+ * Empty when there is no estimate or the vehicle is on time, so the map stays calm
+ * and a tag always means "off schedule". The sign carries the meaning, not a colour.
+ */
+export function delayTag(seconds) {
+  if (!hasDelay(seconds) || Math.abs(seconds) < 60) return '';
+  const minutes = Math.round(Math.abs(seconds) / 60);
+  return `${seconds > 0 ? '+' : '−'}${minutes >= 60 ? '1h' : minutes}`;
+}
+
+/**
  * Text for the coloured badge. The words every label shares are dropped so the part
  * that tells routes apart is left: "Route 10" -> "10", "METRO Blue Line" -> "Blue".
  * Anything still too long becomes initials: "Airport Shuttle" -> "AS".

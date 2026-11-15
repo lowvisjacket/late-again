@@ -2,6 +2,7 @@ package io.github.lowvisjacket.lateagain.logic.cron;
 
 import io.github.lowvisjacket.lateagain.logic.gtfs.GTFSParser;
 import io.github.lowvisjacket.lateagain.logic.service.MetroAPIService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+@Slf4j
 @Service
 public class VehicleCron {
 
@@ -36,10 +38,13 @@ public class VehicleCron {
     @EventListener(ApplicationReadyEvent.class)
     public void pollVehicles() throws IOException {
         if (!started.get()) return;
-        try (InputStream stream = metroAPIService.getVehiclePositions()) {
+        try {
+            InputStream stream = metroAPIService.getVehiclePositions();
+            InputStream tripUpdatesStream = metroAPIService.getTripUpdates();
             parser.parse(stream);
+            parser.parse(tripUpdatesStream);
         } catch (Exception ex) {
-
+            log.warn("Vehicle poll failed", ex);   // keep the schedule alive, but never fail silently
         }
     }
 }

@@ -252,6 +252,33 @@ button, input { font: inherit; color: inherit; }
   box-shadow: 0 2px 6px rgba(21, 23, 42, 0.38);
 }
 
+/* Schedule tag: "+3" = three minutes late, "−2" = two early. It is deliberately
+   neutral (white, dark text): the sign and number carry the meaning, so it works
+   without colour vision and the route colour stays the loudest thing on the marker. */
+.veh__tag {
+  position: absolute;
+  top: -7px; left: 17px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #fff;
+  color: #15172a;
+  font-size: 0.625rem;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 3px rgba(21, 23, 42, 0.35);
+  animation: tag-in 0.3s var(--ease);
+}
+
+.veh__tag[hidden] { display: none; }
+
+@keyframes tag-in {
+  from { opacity: 0; transform: scale(0.6); }
+}
+
 /* keyboard focus ring; the square marker box itself stays invisible */
 .veh-icon:focus { outline: none; }
 .veh-icon:focus-visible .veh__dot { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -262,6 +289,7 @@ button, input { font: inherit; color: inherit; }
 /* zoomed far out: shrink to plain dots so hundreds of buses stay readable */
 .map--far .veh { transform: scale(0.5); }
 .map--far .veh__dot { font-size: 0; }
+.map--far .veh__tag { display: none; }
 
 /* ---------- popup content ---------- */
 
@@ -278,6 +306,8 @@ button, input { font: inherit; color: inherit; }
 .pop__rows { margin: var(--s2) 0 0; display: grid; grid-template-columns: auto 1fr; gap: 2px var(--s4); }
 .pop__rows dt { color: var(--ink-soft); }
 .pop__rows dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.pop__route { margin: var(--s2) 0 0; padding-top: var(--s2); border-top: 1px solid var(--well); max-width: 15rem; }
 
 .pop__age { margin: var(--s2) 0 0; color: var(--ink-soft); font-size: 0.8125rem; }
 

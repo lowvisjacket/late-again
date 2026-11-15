@@ -32,6 +32,8 @@ public class RouteCron {
     @EventListener(ApplicationReadyEvent.class)
     public void callGetRoutes() throws IOException {
         metroAPIService.getRoutes();
+        // routes are in, so locations can link to them: switch vehicle polling on
+        vehicleCron.start();
         List<Stop> stops = new ArrayList<>();
         List<ShapePoint> shapePoints = new ArrayList<>();
         List<RouteShape> links = new ArrayList<>();

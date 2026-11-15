@@ -21,6 +21,51 @@
     <span class="status__age" id="status-age"></span>
   </div>
 
+  <!-- Trouble spots: a heatmap layer for the map. See heatmap.js. -->
+  <div class="heat-key glass" id="heat-key" hidden>
+    <span class="heat-key__text" id="heat-key-text"></span>
+    <span class="heat-key__bar" aria-hidden="true"></span>
+  </div>
+
+  <button class="layers glass" id="heat-toggle" type="button" aria-expanded="false" aria-controls="heat" data-on="false">
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <path d="m11 3 8 4.2-8 4.2-8-4.2z"/><path d="m3 11.2 8 4.2 8-4.2"/><path d="m3 15 8 4.2 8-4.2"/>
+    </svg>
+    <span class="visually-hidden">Trouble spots on the map</span>
+  </button>
+
+  <section class="heat glass" id="heat" aria-label="Trouble spots" hidden>
+    <h2 class="heat__title">Trouble spots</h2>
+    <p class="heat__sub">Where service tends to get held up.</p>
+
+    <fieldset class="heat__kinds">
+      <legend class="visually-hidden">What to show</legend>
+      <label class="heat__opt"><input type="radio" name="heat-kind" value="off" checked>
+        <span class="heat__dot"></span><b>Off</b></label>
+      <label class="heat__opt"><input type="radio" name="heat-kind" value="stall">
+        <span class="heat__dot heat__dot--stall"></span><b>Stuck spots</b>
+        <small>Vehicles stopped for over a minute, away from any stop.</small></label>
+      <label class="heat__opt"><input type="radio" name="heat-kind" value="bunch">
+        <span class="heat__dot heat__dot--bunch"></span><b>Bunching</b>
+        <small>Two vehicles on the same route running close together.</small></label>
+    </fieldset>
+
+    <fieldset class="seg">
+      <legend class="visually-hidden">Period</legend>
+      <label><input type="radio" name="heat-days" value="1" disabled>24 hours</label>
+      <label><input type="radio" name="heat-days" value="7" checked disabled>7 days</label>
+      <label><input type="radio" name="heat-days" value="30" disabled>30 days</label>
+    </fieldset>
+
+    <div class="heat__legend" id="heat-legend" hidden>
+      <span>Less often</span><span class="heat__bar"></span><span>More often</span>
+    </div>
+    <p class="heat__note" id="heat-note" role="status" hidden>
+      <span id="heat-note-text"></span>
+      <button class="link-btn" id="heat-retry" type="button" hidden>Try again</button>
+    </p>
+  </section>
+
   <button class="fab glass" id="panel-toggle" type="button" aria-expanded="true" aria-controls="panel">
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
       <rect x="2.5" y="3.5" width="15" height="13" rx="3.5"/><path d="M7.5 3.5v13"/>
@@ -134,6 +179,9 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
           integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g=="
+          crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"
+          integrity="sha512-KhIBJeCI4oTEeqOmRi2gDJ7m+JARImhUYgXWiOTIp9qqySpFUAJs09erGKem4E5IPuxxSTjavuurvBitBmwE0w=="
           crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script type="module" th:src="@{/js/map.js}"></script>
 </body>

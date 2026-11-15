@@ -13,6 +13,8 @@ export function initVehicles({ map, els, labelFor, onLive }) {
   let state = 'connecting';
   let shownCount = 0;
   let openEntry = null;      // the vehicle whose popup is open, so its text can keep ticking
+  let rover = null;          // the one vehicle that Tab lands on (see "keyboard" below)
+  const entryOf = new WeakMap(); // marker element -> its entry, for keyboard events
 
   map.on('popupopen', (e) => { openEntry = e.popup._source?.vehicleEntry ?? null; });
   map.on('popupclose', () => { openEntry = null; });
@@ -62,6 +64,7 @@ export function initVehicles({ map, els, labelFor, onLive }) {
     // Reuse markers instead of rebuilding them all every 5 seconds. Moving an existing
     // element is cheap, keeps an open popup open, and lets CSS glide it to the new spot.
     const seen = new Set();
+    let hadFocus = false; // did keyboard focus sit on a vehicle that just disappeared?
     for (const v of visible) {
       seen.add(v.vehicleId);
       const entry = markers.get(v.vehicleId);
@@ -70,10 +73,12 @@ export function initVehicles({ map, els, labelFor, onLive }) {
     }
     for (const [id, entry] of markers) {
       if (!seen.has(id)) {
+        if (document.activeElement === entry.node) hadFocus = true;
         layer.removeLayer(entry.marker);
         markers.delete(id);
       }
     }
+    ensureRover(hadFocus);
 
     shownCount = visible.length;
     onLive(summariseByRoute(snapshot));
@@ -90,10 +95,16 @@ export function initVehicles({ map, els, labelFor, onLive }) {
 
     const marker = L.marker([v.latitude, v.longitude], {
       icon: L.divIcon({ className: 'veh-icon', html: root, iconSize: [28, 28] }),
-      keyboard: false, // hundreds of extra tab stops would bury the rest of the page
+      keyboard: false, // Leaflet would make every marker a tab stop; we manage focus ourselves
     }).addTo(layer);
 
-    const entry = { marker, root, arrow, dot, data: v, angle: 0 };
+    const node = marker.getElement();
+    node.setAttribute('role', 'button');
+    node.setAttribute('aria-describedby', 'vehicle-keys-hint');
+    node.tabIndex = -1; // focusable by script and click, but skipped by Tab
+
+    const entry = { marker, node, root, arrow, dot, data: v, angle: 0 };
+    entryOf.set(node, entry);
     marker.vehicleEntry = entry;
     // A function, so the popup is only built when opened and always shows current data.
     marker.bindPopup(() => buildPopup(entry.data), { closeButton: true, offset: [0, -6] });
@@ -115,6 +126,7 @@ export function initVehicles({ map, els, labelFor, onLive }) {
       entry.root.classList.toggle('veh--tight', text.length === 3);
     }
 
+    entry.node.setAttribute('aria-label', describe(v));
     entry.root.classList.toggle('veh--no-bearing', v.bearing == null);
     if (v.bearing != null) {
       // Turn the short way round: going from 350° to 10° should be +20°, not -340°.
@@ -143,14 +155,91 @@ export function initVehicles({ map, els, labelFor, onLive }) {
     return box;
   }
 
+  /** What a screen reader says for a marker: "Route 5 vehicle, northbound, 19 mph". */
+  function describe(v) {
+    const name = v.routeId == null ? 'Vehicle with no route' : `${routeName(labelFor(v.routeId))} vehicle`;
+    const heading = v.direction ? `, ${v.direction.toLowerCase()}` : '';
+    const speed = v.speed == null ? 'speed unknown' : formatSpeed(v.speed);
+    return `${name}${heading}, ${speed}`;
+  }
+
+  // ----- keyboard -----
+  // Hundreds of markers must not become hundreds of tab stops. This is the "roving
+  // tabindex" pattern: exactly one marker has tabindex 0, so Tab enters the vehicles
+  // once, and the arrow keys then walk from vehicle to vehicle in that direction.
+
+  const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+  const markerPane = map.getPane('markerPane');
+
+  markerPane.addEventListener('keydown', (e) => {
+    const entry = entryOf.get(e.target);
+    if (!entry) return;
+    if (e.key === 'Enter' || e.key === ' ') entry.marker.openPopup();
+    else if (e.key === 'Escape') entry.marker.closePopup();
+    else if (ARROWS[e.key]) {
+      const next = neighbour(entry, ...ARROWS[e.key]);
+      if (next) setRover(next, true);
+    } else return;
+    e.preventDefault();  // no page scroll
+    e.stopPropagation(); // and Leaflet does not also pan the map
+  });
+
+  // Focus arriving by Tab or by a click: make that vehicle the tab stop and bring it on screen.
+  markerPane.addEventListener('focusin', (e) => {
+    const entry = entryOf.get(e.target);
+    if (!entry) return;
+    if (entry !== rover) setRover(entry, false);
+    if (!map.getBounds().contains(entry.marker.getLatLng())) map.panTo(entry.marker.getLatLng());
+  });
+
+  function setRover(entry, focus) {
+    if (rover) rover.node.tabIndex = -1;
+    rover = entry;
+    entry.node.tabIndex = 0;
+    // preventScroll: otherwise the browser scrolls the map's inner layers and breaks the layout
+    if (focus) entry.node.focus({ preventScroll: true });
+  }
+
+  /** After each update, make sure a tab stop still exists (its vehicle may have gone). */
+  function ensureRover(restoreFocus) {
+    if (rover && markers.get(rover.data.vehicleId) === rover) return;
+    rover = null;
+    const centre = map.latLngToContainerPoint(map.getCenter());
+    let best = null;
+    let bestDistance = Infinity;
+    for (const entry of markers.values()) {
+      const distance = centre.distanceTo(map.latLngToContainerPoint(entry.marker.getLatLng()));
+      if (distance < bestDistance) [best, bestDistance] = [entry, distance];
+    }
+    if (best) setRover(best, restoreFocus);
+  }
+
+  /** The closest vehicle on screen in the direction of the arrow key, or null. */
+  function neighbour(from, dx, dy) {
+    const origin = map.latLngToContainerPoint(from.marker.getLatLng());
+    let best = null;
+    let bestScore = Infinity;
+    for (const entry of markers.values()) {
+      if (entry === from) continue;
+      const point = map.latLngToContainerPoint(entry.marker.getLatLng());
+      const along = (point.x - origin.x) * dx + (point.y - origin.y) * dy;   // distance in the arrow's direction
+      const across = Math.abs((point.x - origin.x) * dy - (point.y - origin.y) * dx); // sideways drift
+      if (along <= 0 || across > along * 2) continue; // behind us, or too far off to the side
+      const score = along + across * 2;
+      if (score < bestScore) [best, bestScore] = [entry, score];
+    }
+    return best;
+  }
+
   /** Per route: how many vehicles are live and which ways they are heading. */
   function summariseByRoute(list) {
     const summary = new Map();
     for (const v of list) {
       if (v.routeId == null) continue;
-      if (!summary.has(v.routeId)) summary.set(v.routeId, { count: 0, directions: new Set() });
+      if (!summary.has(v.routeId)) summary.set(v.routeId, { count: 0, directions: new Set(), vehicles: [] });
       const info = summary.get(v.routeId);
       info.count++;
+      info.vehicles.push(v);
       if (v.direction) info.directions.add(v.direction);
     }
     return summary;

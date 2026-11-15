@@ -1,15 +1,22 @@
 // The route picker: list, search, checkboxes, and the lines drawn for checked routes.
 /* global L */
-import { el, getJson, routeColor, badgeText, routeName, byLabel } from './util.js';
+import { el, getJson, routeColor, badgeText, routeName, byLabel, formatAge, formatSpeed } from './util.js';
 
 const LIST = new Intl.ListFormat('en', { type: 'conjunction' }); // "a, b and c"
+const MAX_LISTED = 8; // vehicles listed in the route details
 const LINE = 4; // route line thickness in pixels
 
-export function initRoutes({ map, els, getFitPadding, onSelectionChange }) {
+export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange }) {
   const rows = new Map();     // route id -> { route, li, check, note, status, live }
   const selected = new Set(); // ids of checked routes
   const shapes = new Map();   // route id -> Promise of shapes (or null for "no shape data")
   const layers = new Map();   // route id -> the Leaflet layer currently on the map
+  let detail = null;          // the open route details: { id, refresh, close }
+
+  els.dialogClose.addEventListener('click', () => els.dialog.close());
+  // A click on the dimmed area around the dialog lands on the <dialog> element itself.
+  els.dialog.addEventListener('click', (e) => { if (e.target === els.dialog) els.dialog.close(); });
+  els.dialog.addEventListener('close', () => { detail = null; });
 
   els.search.addEventListener('input', applySearch);
   els.retry.addEventListener('click', load);
@@ -58,7 +65,7 @@ export function initRoutes({ map, els, getFitPadding, onSelectionChange }) {
       li.addEventListener('mouseenter', () => highlight(route.id, true));
       li.addEventListener('mouseleave', () => highlight(route.id, false));
       fragment.append(li);
-      rows.set(route.id, { route, li, check, note, status: '', live: 0, directions: [] });
+      rows.set(route.id, { route, li, check, note, status: '', live: 0, directions: [], vehicles: [] });
     });
 
     els.list.replaceChildren(fragment);
@@ -88,6 +95,7 @@ export function initRoutes({ map, els, getFitPadding, onSelectionChange }) {
     onSelectionChange(selected);
 
     if (!on) {
+      if (detail?.id === id) detail.close();
       layers.get(id)?.remove();
       layers.delete(id);
       setStatus(row, '');
@@ -142,6 +150,7 @@ export function initRoutes({ map, els, getFitPadding, onSelectionChange }) {
     group.bindTooltip(() => buildRouteCard(id), { sticky: true, direction: 'top', offset: [0, -10], className: 'route-tip' });
     group.on('mouseover', () => highlight(id, true));
     group.on('mouseout', () => highlight(id, false));
+    group.on('click', (e) => openDetail(id, e.latlng));
 
     group.addTo(map);
     layers.set(id, group);
@@ -172,22 +181,74 @@ export function initRoutes({ map, els, getFitPadding, onSelectionChange }) {
     if (on) group.bringToFront();
   }
 
-  /** The little card shown when a route line is hovered. Built with textContent only. */
-  function buildRouteCard(id) {
-    const row = rows.get(id);
-    const label = row?.route.label ?? id;
-    const card = el('div', 'tip');
-
-    const head = el('div', 'tip__head');
+  /** Badge + name, the heading used by the hover card and the details view. */
+  function routeHead(id, className) {
+    const label = rows.get(id)?.route.label ?? id;
+    const head = el('div', className);
     const badge = el('span', 'badge', badgeText(label));
     badge.style.setProperty('--c', routeColor(id));
     head.append(badge, el('span', '', routeName(label)));
+    return head;
+  }
 
+  function liveText(row) {
     const live = row?.live ?? 0;
-    const liveText = live === 0 ? 'No live vehicles right now' : `${live} ${live === 1 ? 'vehicle' : 'vehicles'} live now`;
-    card.append(head, el('div', 'tip__line', liveText));
+    return live === 0 ? 'No live vehicles right now' : `${live} ${live === 1 ? 'vehicle' : 'vehicles'} live now`;
+  }
+
+  /** The little card shown when a route line is hovered. Built with textContent only. */
+  function buildRouteCard(id) {
+    const row = rows.get(id);
+    const card = el('div', 'tip');
+    card.append(routeHead(id, 'tip__head'), el('div', 'tip__line', liveText(row)));
     if (row?.directions.length) card.append(el('div', 'tip__line', `Running ${LIST.format(row.directions).toLowerCase()}`));
     return card;
+  }
+
+  /**
+   * Clicking a line opens its details: a map popup where there is room, and a modal
+   * dialog on phones, where a popup would be tiny and half hidden by the sheet.
+   * <dialog>.showModal() gives us the focus trap, Escape to close and the dimmed backdrop.
+   */
+  function openDetail(id, latlng) {
+    layers.get(id)?.closeTooltip();
+    if (isPhone()) {
+      const refresh = () => els.dialogBody.replaceChildren(buildDetail(id));
+      refresh();
+      els.dialog.setAttribute('aria-label', routeName(rows.get(id)?.route.label ?? id));
+      els.dialog.showModal();
+      detail = { id, refresh, close: () => els.dialog.close() };
+    } else {
+      const popup = L.popup({ maxWidth: 300, minWidth: 220 }).setLatLng(latlng).setContent(buildDetail(id)).openOn(map);
+      const mine = { id, refresh: () => popup.setContent(buildDetail(id)), close: () => popup.remove() };
+      popup.on('remove', () => { if (detail === mine) detail = null; });
+      detail = mine;
+    }
+  }
+
+  function buildDetail(id) {
+    const row = rows.get(id);
+    const box = el('div', 'detail');
+    let summary = liveText(row);
+    if (row?.directions.length) summary += `, running ${LIST.format(row.directions).toLowerCase()}`;
+    box.append(routeHead(id, 'pop__head'), el('p', 'detail__sum', `${summary}.`));
+
+    const vehicles = row?.vehicles ?? [];
+    if (vehicles.length) {
+      const list = el('ul', 'detail__list');
+      for (const v of vehicles.slice(0, MAX_LISTED)) {
+        const item = el('li');
+        item.append(
+          el('span', '', v.direction ?? 'Direction unknown'),
+          el('span', '', formatSpeed(v.speed)),
+          el('span', '', formatAge(Date.now() / 1000 - v.time)),
+        );
+        list.append(item);
+      }
+      box.append(list);
+      if (vehicles.length > MAX_LISTED) box.append(el('p', 'detail__sum', `and ${vehicles.length - MAX_LISTED} more`));
+    }
+    return box;
   }
 
   function setStatus(row, text) {
@@ -230,12 +291,14 @@ export function initRoutes({ map, els, getFitPadding, onSelectionChange }) {
       for (const [id, row] of rows) {
         const info = summary.get(id);
         row.directions = info ? [...info.directions].sort() : [];
+        row.vehicles = info?.vehicles ?? [];
         const live = info?.count ?? 0;
         if (live !== row.live) {
           row.live = live;
           renderNote(row);
         }
       }
+      detail?.refresh(); // keep open route details current
     },
   };
 }

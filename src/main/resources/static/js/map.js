@@ -13,7 +13,12 @@ const $ = (id) => document.getElementById(id);
 const mapEl = $('map');
 
 // preferCanvas draws lines and stop circles on one <canvas> instead of thousands of SVG nodes.
-const map = L.map(mapEl, { preferCanvas: true, zoomControl: false }).setView(MINNEAPOLIS, 12);
+// `tolerance` widens the clickable area around thin lines and small stops, for fingers and shaky mice.
+const map = L.map(mapEl, {
+  preferCanvas: true,
+  renderer: L.canvas({ tolerance: 8 }),
+  zoomControl: false,
+}).setView(MINNEAPOLIS, 12);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
@@ -67,7 +72,11 @@ const routes = initRoutes({
     message: $('route-message'),
     messageText: $('route-message-text'),
     retry: $('route-retry'),
+    dialog: $('route-dialog'),
+    dialogBody: $('route-dialog-body'),
+    dialogClose: $('route-dialog-close'),
   },
+  isPhone: () => panel.isPhone(),
   // Keep a route clear of the floating chrome when the map flies to it.
   getFitPadding: () => ({
     paddingTopLeft: [!panel.isPhone() && panel.isOpen() ? 392 : 24, 72],

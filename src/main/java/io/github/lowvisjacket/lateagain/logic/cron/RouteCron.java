@@ -1,10 +1,10 @@
 package io.github.lowvisjacket.lateagain.logic.cron;
 
 import io.github.lowvisjacket.lateagain.data.entity.*;
-import io.github.lowvisjacket.lateagain.data.repository.ShapePointRepository;
 import io.github.lowvisjacket.lateagain.data.repository.StopRepository;
 import io.github.lowvisjacket.lateagain.logic.gtfs.GTFSZipReader;
 import io.github.lowvisjacket.lateagain.logic.service.MetroAPIService;
+import io.github.lowvisjacket.lateagain.logic.service.ShapeStoreService;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,13 +18,13 @@ public class RouteCron {
 
     private final MetroAPIService metroAPIService;
     private final StopRepository stopRepository;
-    private final ShapePointRepository shapePointRepository;
+    private final ShapeStoreService shapeStoreService;
     private final VehicleCron vehicleCron;
 
-    public RouteCron(MetroAPIService metroAPIService, StopRepository stopRepository, ShapePointRepository shapePointRepository, VehicleCron vehicleCron) {
+    public RouteCron(MetroAPIService metroAPIService, StopRepository stopRepository, ShapeStoreService shapeStoreService, VehicleCron vehicleCron) {
         this.metroAPIService = metroAPIService;
         this.stopRepository = stopRepository;
-        this.shapePointRepository = shapePointRepository;
+        this.shapeStoreService = shapeStoreService;
         this.vehicleCron = vehicleCron;
     }
 
@@ -53,7 +53,6 @@ public class RouteCron {
                                 .longitude(Double.valueOf(row.get("shape_pt_lon")))
                                 .distanceTraveled(row.get("shape_dist_traveled") != null && !row.get("shape_dist_traveled").isBlank() ? Double.valueOf(row.get("shape_dist_traveled")) : null)
                                 .build());
-                        shapePointRepository.saveAll(shapePoints);
                     },
                     "trips.txt", row -> {
                         String shapeId = row.get("shape_id");
@@ -72,6 +71,7 @@ public class RouteCron {
         }
 
         stopRepository.saveAll(stops);
+        shapeStoreService.replaceAll(shapePoints, links);
         vehicleCron.pollVehicles();
     }
 }

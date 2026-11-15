@@ -1,14 +1,12 @@
 package io.github.lowvisjacket.lateagain.data.endpoints;
 
-import io.github.lowvisjacket.lateagain.data.entity.RouteShape;
-import io.github.lowvisjacket.lateagain.data.repository.RouteRepository;
 import io.github.lowvisjacket.lateagain.logic.service.RouteService;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -20,14 +18,20 @@ public class v1API {
         this.routeService = routeService;
     }
 
+    /** GET /api/v1/routes : [{id, label}] for the route picker. */
     @GetMapping("/routes")
-    public ResponseEntity<Map<String, String>> getRoutes() {
-        return ResponseEntity.ok(routeService.getRoutes());
+    public List<RouteDto> getRoutes() {
+        return routeService.getRoutes();
     }
 
+    /**
+     * GET /api/v1/routes/{id}/shapes : the lines to draw, [{shapeId, directionId, points: [[lat, lon], ...]}].
+     * Shapes only change when the static GTFS reloads, so browsers may cache the answer for an hour.
+     */
     @GetMapping("/routes/{id}/shapes")
-    public ResponseEntity<List<RouteShape>> getRouteShape(@PathVariable int passedId) {
-        String id = String.valueOf(passedId);
-        return ResponseEntity.of(Optional.ofNullable(routeService.getRouteShapeById(id)));
+    public ResponseEntity<List<ShapeDto>> getRouteShapes(@PathVariable("id") String id) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)))
+                .body(routeService.getRouteShapes(id));
     }
 }

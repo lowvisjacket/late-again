@@ -1,15 +1,17 @@
 package io.github.lowvisjacket.lateagain.logic.service;
 
+import io.github.lowvisjacket.lateagain.data.repository.RouteDelayRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 class DelayStoreTest {
 
-    private final DelayStore store = new DelayStore();
+    private final DelayStore store = new DelayStore(mock(RouteDelayRepository.class));
 
     @Test
     void unknownTripHasNoDelay() {

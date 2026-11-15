@@ -27,11 +27,11 @@ export function initPanel({ panel, head, body, fab, grabber, peekAnchor }) {
 
   function measure() {
     const height = panel.offsetHeight;
-    // Peek shows everything down to the bottom of the search box.
+    // Peek shows everything down to the bottom of the anchor (the tabs).
     const peekVisible = peekAnchor.offsetTop + peekAnchor.offsetHeight + 12;
     stops = {
       full: 0,
-      half: Math.max(0, height - window.innerHeight * 0.5),
+      half: Math.max(0, height - window.innerHeight * 0.66), // the middle stop shows two thirds of the screen
       peek: Math.max(0, height - peekVisible),
     };
     document.documentElement.style.setProperty('--peek', `${peekVisible}px`);
@@ -161,14 +161,113 @@ export function initPanel({ panel, head, body, fab, grabber, peekAnchor }) {
     }
   }
 
+  // ----- desktop: drag the panel's right edge to make it wider or narrower -----
+  // The width lives in the CSS variable --panel-w, so the stylesheet stays in charge of layout.
+  // The phone layout ignores that variable, so nothing here needs switching off there.
+  const WIDTH = { min: 360, max: 560, normal: 380, step: 16 };
+  const WIDTH_KEY = 'late-again:panel-width';
+
+  const resizer = document.createElement('div');
+  resizer.className = 'panel__resize';
+  resizer.tabIndex = 0;
+  resizer.setAttribute('role', 'separator'); // a focusable separator is the standard "splitter" control
+  resizer.setAttribute('aria-orientation', 'vertical');
+  resizer.setAttribute('aria-label', 'Panel width');
+  resizer.setAttribute('aria-valuemin', WIDTH.min);
+  resizer.setAttribute('aria-valuemax', WIDTH.max);
+  panel.append(resizer);
+
+  function setWidth(wanted, save = true) {
+    // Never wider than the limit, and never so wide that the map is squeezed off a small window.
+    const most = Math.max(WIDTH.min, Math.min(WIDTH.max, window.innerWidth - 240));
+    const width = Math.round(Math.min(most, Math.max(WIDTH.min, wanted)));
+    document.documentElement.style.setProperty('--panel-w', `${width}px`);
+    resizer.setAttribute('aria-valuenow', width);
+    if (!save) return;
+    try { localStorage.setItem(WIDTH_KEY, String(width)); } catch { /* private window: just not remembered */ }
+  }
+
+  let resize = null; // { startX, startWidth } while the edge is being dragged
+  resizer.addEventListener('pointerdown', (e) => {
+    resizer.setPointerCapture(e.pointerId); // keep getting moves when the pointer leaves the thin edge
+    resize = { startX: e.clientX, startWidth: panel.offsetWidth };
+    resizer.classList.add('is-dragging');
+    e.preventDefault(); // no text selection while dragging
+  });
+  resizer.addEventListener('pointermove', (e) => {
+    if (resize) setWidth(resize.startWidth + e.clientX - resize.startX, false); // follows the pointer 1:1
+  });
+  const endResize = () => {
+    if (!resize) return;
+    resize = null;
+    resizer.classList.remove('is-dragging');
+    setWidth(panel.offsetWidth); // remember where it was left
+  };
+  resizer.addEventListener('pointerup', endResize);
+  resizer.addEventListener('pointercancel', endResize);
+  resizer.addEventListener('dblclick', () => setWidth(WIDTH.normal));
+  resizer.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') setWidth(panel.offsetWidth + WIDTH.step);
+    else if (e.key === 'ArrowLeft') setWidth(panel.offsetWidth - WIDTH.step);
+    else if (e.key === 'Home') setWidth(WIDTH.min);
+    else if (e.key === 'End') setWidth(WIDTH.max);
+    else return;
+    e.preventDefault();
+  });
+
+  let savedWidth = NaN;
+  try { savedWidth = Number(localStorage.getItem(WIDTH_KEY)); } catch { /* storage blocked */ }
+  setWidth(savedWidth >= WIDTH.min ? savedWidth : WIDTH.normal, false);
+  // A window made smaller may no longer have room for the chosen width.
+  window.addEventListener('resize', () => { if (!PHONE.matches) setWidth(panel.offsetWidth, false); });
+
   window.addEventListener('resize', layout);
   PHONE.addEventListener('change', layout);
   layout();
 
   return {
+    /** On a phone: lift a peeking sheet so its content can be read. */
+    lift: () => { if (PHONE.matches && at === 'peek') springTo('half'); },
+    /** On a phone: open the sheet to its full height. */
+    expand: () => { if (PHONE.matches && at !== 'full') springTo('full'); },
+    /** On a phone: drop the sheet out of the way so the map can be seen. */
+    lower: () => { if (PHONE.matches && at !== 'peek') springTo('peek'); },
+    /** The panel's current width in pixels (desktop). */
+    width: () => panel.offsetWidth,
     isPhone: () => PHONE.matches,
     isOpen: () => !panel.classList.contains('is-closed'),
     /** How much of the bottom of the screen the resting sheet covers. */
     coveredBottom: () => (PHONE.matches ? panel.offsetHeight - stops[at] : 0),
   };
+}
+
+/**
+ * Tabs that swap the panel's views. `tabs` is the role="tablist" element; every tab button
+ * names its view in aria-controls. Left/Right arrows move between tabs, as screen reader users expect.
+ * Returns nothing; `onShow(viewId)` is called whenever a view becomes visible.
+ */
+export function initTabs(tabs, onShow) {
+  const buttons = [...tabs.querySelectorAll('[role="tab"]')];
+
+  function select(button, focus = false) {
+    for (const b of buttons) {
+      const on = b === button;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1; // only the current tab is a Tab stop
+      document.getElementById(b.getAttribute('aria-controls')).hidden = !on;
+    }
+    tabs.dataset.tab = button.id.replace('tab-', ''); // CSS slides the thumb from this
+    if (focus) button.focus();
+    onShow(button.getAttribute('aria-controls'));
+  }
+
+  buttons.forEach((button, i) => {
+    button.addEventListener('click', () => select(button));
+    button.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      const step = e.key === 'ArrowRight' ? 1 : -1;
+      select(buttons[(i + step + buttons.length) % buttons.length], true);
+    });
+  });
 }

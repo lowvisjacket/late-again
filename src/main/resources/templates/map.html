@@ -38,6 +38,14 @@
     </header>
 
     <div class="panel__body" id="panel-body">
+      <!-- Two views share the panel. The thumb slides between the tabs (see .tabs in map.css). -->
+      <div class="tabs" id="panel-tabs" role="tablist" aria-label="Panel view" data-tab="routes">
+        <span class="tabs__thumb" aria-hidden="true"></span>
+        <button class="tabs__tab" id="tab-routes" type="button" role="tab" aria-selected="true" aria-controls="routes-view">Routes</button>
+        <button class="tabs__tab" id="tab-rank" type="button" role="tab" aria-selected="false" aria-controls="rank-view" tabindex="-1">On-time rankings</button>
+      </div>
+
+      <div class="view" id="routes-view" role="tabpanel" aria-labelledby="tab-routes">
       <div class="search" id="search-box">
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="8" cy="8" r="5.5"/><path d="m12.5 12.5 3.5 3.5"/>
@@ -56,6 +64,58 @@
       <div class="notice" id="route-message" hidden>
         <p id="route-message-text"></p>
         <button class="btn" id="route-retry" type="button" hidden>Try again</button>
+      </div>
+      </div>
+
+      <div class="view" id="rank-view" role="tabpanel" aria-labelledby="tab-rank" hidden>
+        <div class="rank-intro">
+          <h2 class="rank-intro__title">Most reliable routes</h2>
+          <p class="rank-intro__line">How often each route was on time over the last 7 days.</p>
+        </div>
+
+        <div class="rank-filters">
+          <!-- pick.js turns each of these into a button with a glass menu -->
+          <div class="pick" id="rank-period" data-label="Time of day">
+            <span data-value="all">All day</span>
+            <span data-value="am" data-hint="6 to 9">AM peak</span>
+            <span data-value="midday" data-hint="9 to 3">Midday</span>
+            <span data-value="pm" data-hint="3 to 7">PM peak</span>
+            <span data-value="evening">Evening and night</span>
+          </div>
+          <div class="pick pick--end" id="rank-days" data-label="Days of the week">
+            <span data-value="all">Every day</span>
+            <span data-value="weekdays">Weekdays</span>
+            <span data-value="weekends">Weekends</span>
+          </div>
+        </div>
+
+        <div class="rank-cols" id="rank-cols" hidden>
+          <span>#</span>
+          <span class="rank-cols__route">Route</span>
+          <button class="rank-cols__sort" id="rank-sort-ontime" type="button" aria-pressed="true" data-dir="desc">On time</button>
+          <button class="rank-cols__sort" id="rank-sort-delay" type="button" aria-pressed="false">Usually runs</button>
+        </div>
+
+        <div class="rank-scroll">
+          <ol class="ranks" id="rank-list"></ol>
+
+          <div class="notice" id="rank-message" hidden>
+            <p id="rank-message-text"></p>
+            <button class="btn" id="rank-retry" type="button" hidden>Try again</button>
+          </div>
+
+          <details class="rank-thin" id="rank-thin" hidden>
+            <summary id="rank-thin-summary"></summary>
+            <p id="rank-thin-text"></p>
+          </details>
+
+          <p class="rank-note">
+            <strong>A few minutes behind is normal.</strong>
+            Rush hour, weather and roadworks slow every route. On time means up to 1 minute early or 5 minutes late.
+            "Usually runs" is the middle value of all checks, so one very late trip does not skew it.
+            <span class="rank-note__credit">Data from Metro Transit. Unofficial, not affiliated with Metro Transit.</span>
+          </p>
+        </div>
       </div>
     </div>
   </aside>

@@ -383,6 +383,16 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
 
   return {
     load,
+    /** Tick a route, draw its line and fly the map to it. Used by the rankings. */
+    async show(id) {
+      const row = rows.get(id);
+      if (!row) return;
+      if (!selected.has(id)) {
+        row.check.checked = true;
+        await setSelected(id, true);
+      }
+      if (layers.has(id)) frameRoute(id, 0);
+    },
     showPreview,
     hidePreview,
     /** The label to show for a route id, falling back to the id itself. */

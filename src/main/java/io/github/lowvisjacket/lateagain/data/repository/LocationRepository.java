@@ -20,6 +20,7 @@ public interface LocationRepository extends JpaRepository<Location, String> {
     /**
      * Newest position of each vehicle reported at or after {@code since} (epoch seconds).
      * DISTINCT ON keeps the first row per vehicle in the ORDER BY, so one row per vehicle.
+     * Reports with unknown coordinates are skipped, so a vehicle shows its last known fix until it ages out.
      * Pass {@code routeId = null} for all routes.
      */
     @Query(value = """
@@ -30,6 +31,7 @@ public interface LocationRepository extends JpaRepository<Location, String> {
                    l.bearing AS "bearing", l.speed AS "speed", l.location_time AS "time"
             FROM location l
             WHERE l.vehicle_id IS NOT NULL
+              AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL
               AND l.location_time >= :since
               AND (CAST(:routeId AS text) IS NULL OR l.route_id = CAST(:routeId AS text))
             ORDER BY l.vehicle_id, l.location_time DESC

@@ -34,7 +34,7 @@ public class VehicleCron {
     }
 
 
-    @Scheduled(cron = "*/10 * * * * *")
+    @Scheduled(cron = "*/5 * * * * *")
     @EventListener(ApplicationReadyEvent.class)
     public void pollVehicles() throws IOException {
         if (!started.get()) return;

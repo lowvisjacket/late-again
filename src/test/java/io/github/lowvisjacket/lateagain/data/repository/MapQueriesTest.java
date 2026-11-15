@@ -42,6 +42,22 @@ class MapQueriesTest extends RepositoryTestBase {
     }
 
     @Test
+    void unknownPositionsAreSkippedSoTheLastKnownFixShows() {
+        Vehicle a = vehicle("A");
+        location(a, null, 100, 44.1);
+        em.persist(Location.builder().vehicle(a).locationTime(200L).build());   // newer, but position unknown
+        em.persist(Location.builder().vehicle(vehicle("B")).locationTime(300L).build()); // only unknown reports
+        flushAndClear();
+
+        List<VehiclePositionView> result = locations.findLatestPerVehicle(0, null);
+
+        assertThat(result).singleElement().satisfies(v -> {
+            assertThat(v.getVehicleId()).isEqualTo("A");
+            assertThat(v.getTime()).isEqualTo(100);
+        });
+    }
+
+    @Test
     void latestPerVehicleDropsStalePositions() {
         Vehicle a = vehicle("A");
         location(a, null, 100, 44.0);

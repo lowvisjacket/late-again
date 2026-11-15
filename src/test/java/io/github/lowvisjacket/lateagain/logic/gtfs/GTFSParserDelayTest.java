@@ -172,6 +172,31 @@ class GTFSParserDelayTest {
     }
 
     @Test
+    void zeroZeroPositionIsStoredAsUnknown() throws Exception {
+        FeedEntity noFix = FeedEntity.newBuilder().setId("v1").setVehicle(VehiclePosition.newBuilder()
+                .setTrip(TripDescriptor.newBuilder().setTripId("t"))
+                .setPosition(Position.newBuilder().setLatitude(0f).setLongitude(0f))).build();
+        parse(feed().addEntity(noFix), feed());
+
+        ArgumentCaptor<io.github.lowvisjacket.lateagain.data.entity.Location> saved =
+                ArgumentCaptor.forClass(io.github.lowvisjacket.lateagain.data.entity.Location.class);
+        verify(locations).save(saved.capture());
+        assertThat(saved.getValue().getLatitude()).isNull();
+        assertThat(saved.getValue().getLongitude()).isNull();
+        assertThat(saved.getValue().getTripId()).isEqualTo("t");   // the rest of the report is still kept
+    }
+
+    @Test
+    void aRealPositionKeepsItsCoordinates() throws Exception {
+        parse(feed().addEntity(vehiclePosition("v1", "t")), feed());
+
+        ArgumentCaptor<io.github.lowvisjacket.lateagain.data.entity.Location> saved =
+                ArgumentCaptor.forClass(io.github.lowvisjacket.lateagain.data.entity.Location.class);
+        verify(locations).save(saved.capture());
+        assertThat(saved.getValue().getLatitude()).isEqualTo(44.9, org.assertj.core.data.Offset.offset(1e-4));
+    }
+
+    @Test
     void savingVehiclePositionsDoesNotChangeTheStoredDelays() throws Exception {
         delays.replaceAll(Map.of("a", 60, "b", 120));
 

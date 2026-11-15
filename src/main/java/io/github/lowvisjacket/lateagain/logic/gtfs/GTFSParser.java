@@ -238,8 +238,11 @@ public class GTFSParser {
         // epoch seconds; fall back to the feed header time if the vehicle gave none
         location.setLocationTime(position.hasTimestamp() ? position.getTimestamp() : feedTimestamp);
 
-        location.setLatitude((double) pos.getLatitude());
-        location.setLongitude((double) pos.getLongitude());
+        // 0,0 is the feed's "no GPS fix" value (it lands in the Atlantic, off West Africa): store as unknown
+        if (pos.getLatitude() != 0f || pos.getLongitude() != 0f) {
+            location.setLatitude((double) pos.getLatitude());
+            location.setLongitude((double) pos.getLongitude());
+        }
         if (pos.hasBearing()) location.setBearing(pos.getBearing());
         if (pos.hasOdometer()) location.setOdometer(pos.getOdometer());
         if (pos.hasSpeed()) location.setSpeed(pos.getSpeed());

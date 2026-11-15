@@ -6,6 +6,7 @@ import { initRoutes } from './routes.js';
 import { initVehicles } from './vehicles.js';
 import { initStops } from './stops.js';
 import { initLeaderboard } from './leaderboard.js';
+import { initHeatmap } from './heatmap.js';
 
 const MINNEAPOLIS = [44.9778, -93.265];
 const FAR_ZOOM = 13; // below this, vehicle markers shrink to dots
@@ -117,6 +118,20 @@ const leaderboard = initLeaderboard({
 initTabs($('panel-tabs'), (viewId) => {
   panel.lift();
   if (viewId === 'rank-view') leaderboard.show();
+});
+
+initHeatmap({
+  map,
+  els: {
+    toggle: $('heat-toggle'),
+    pop: $('heat'),
+    key: $('heat-key'),
+    keyText: $('heat-key-text'),
+    legend: $('heat-legend'),
+    note: $('heat-note'),
+    noteText: $('heat-note-text'),
+    retry: $('heat-retry'),
+  },
 });
 
 initStops(map);

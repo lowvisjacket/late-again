@@ -13,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 
 /** Heatmap data for the map. */
 @RestController
@@ -35,7 +36,7 @@ public class HeatmapController {
                                                   @RequestParam(defaultValue = "7") int days) {
         HotspotKind k;
         try {
-            k = HotspotKind.valueOf(kind.toUpperCase());
+            k = HotspotKind.valueOf(kind.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "kind must be stall or bunch");
         }

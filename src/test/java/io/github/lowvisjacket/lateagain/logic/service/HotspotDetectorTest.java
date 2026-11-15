@@ -108,6 +108,23 @@ class HotspotDetectorTest {
     }
 
     @Test
+    void bunchedPairIsCountedOncePerNewGpsFix() {
+        V a = bus("a", 44.9000, -93.2, 1000), b = bus("b", 44.9010, -93.2, 1000);
+        assertThat(only(run(a, b), HotspotKind.BUNCH)).hasSize(1);
+        assertThat(only(run(a, b), HotspotKind.BUNCH)).isEmpty(); // same fixes sampled again
+        assertThat(only(run(bus("a", 44.9020, -93.2, 1015), bus("b", 44.9030, -93.2, 1015)), HotspotKind.BUNCH))
+                .hasSize(1); // both moved on and are still together
+    }
+
+    @Test
+    void vehiclesStandingTogetherAreNotBunching() {
+        run(bus("a", 44.9000, -93.2, 1000), bus("b", 44.9010, -93.2, 1000));
+        // 70 seconds later neither has moved: a layover, not bunching
+        assertThat(only(run(bus("a", 44.9000, -93.2, 1070), bus("b", 44.9010, -93.2, 1070)), HotspotKind.BUNCH))
+                .isEmpty();
+    }
+
+    @Test
     void farApartOrOppositeDirectionOrDifferentRouteIsNotBunching() {
         V a = bus("a", 44.9000, -93.2, 1000);
         assertThat(only(run(a, bus("b", 44.9100, -93.2, 1000)), HotspotKind.BUNCH)).isEmpty();   // ~1.1 km

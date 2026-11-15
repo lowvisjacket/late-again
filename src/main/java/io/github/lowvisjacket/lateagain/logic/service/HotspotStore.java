@@ -18,6 +18,8 @@ import java.util.Map;
 public class HotspotStore {
 
     private static final int GRID = 1000;
+    /** Most cells one answer may hold, so the response cannot grow without limit. */
+    static final int MAX_CELLS = 5000;
 
     /** One cell of the heatmap: where it is and how heavy it is. */
     public record Cell(double latitude, double longitude, double weight) {}
@@ -48,7 +50,7 @@ public class HotspotStore {
                 """, rows);
     }
 
-    /** Total weight per cell for one kind since {@code since}, heaviest first. */
+    /** Total weight per cell for one kind since {@code since}, heaviest first, at most {@value #MAX_CELLS} cells. */
     public List<Cell> sum(HotspotKind kind, Instant since) {
         return jdbc.query("""
                 SELECT cell_lat, cell_lon, SUM(weight) AS weight
@@ -56,10 +58,11 @@ public class HotspotStore {
                 WHERE kind = ? AND hour_bucket >= ?
                 GROUP BY cell_lat, cell_lon
                 ORDER BY weight DESC
+                LIMIT ?
                 """,
                 (rs, i) -> new Cell((double) rs.getInt("cell_lat") / GRID,
                         (double) rs.getInt("cell_lon") / GRID, rs.getDouble("weight")),
-                kind.name(), Timestamp.from(since));
+                kind.name(), Timestamp.from(since), MAX_CELLS);
     }
 
     /** Deletes hours older than {@code cutoff}. Returns how many rows went. */

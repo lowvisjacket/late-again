@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Feeds the heatmap: samples the live vehicles every 10 seconds, and answers heatmap queries. */
 @Slf4j
@@ -17,6 +19,13 @@ public class HotspotService {
 
     static final long LIVE_SECONDS = 60;
     static final int MAX_DAYS = 30;
+    /** How long an answer is reused. The browser is told the same, but a browser can ignore it. */
+    static final Duration CACHE_FOR = Duration.ofMinutes(1);
+
+    private record Cached(Instant at, List<HotspotStore.Cell> cells) {}
+
+    /** One entry per kind and day count, so at most 2 x {@value #MAX_DAYS} entries. */
+    private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
     private final LocationRepository locationRepository;
     private final HotspotDetector detector;
@@ -41,10 +50,18 @@ public class HotspotService {
         }
     }
 
-    /** Heatmap cells for one kind over the last {@code days} days (1 to {@value #MAX_DAYS}). */
+    /**
+     * Heatmap cells for one kind over the last {@code days} days (1 to {@value #MAX_DAYS}).
+     * The database is asked at most once a minute per kind and day count, however many requests arrive.
+     */
     public List<HotspotStore.Cell> heatmap(HotspotKind kind, int days) {
         int d = Math.max(1, Math.min(days, MAX_DAYS));
-        return store.sum(kind, Instant.now().minus(Duration.ofDays(d)));
+        Instant now = Instant.now();
+        // compute() lets one caller run the query while the others for the same key wait for its answer
+        return cache.compute(kind + ":" + d, (key, old) ->
+                old != null && old.at().plus(CACHE_FOR).isAfter(now)
+                        ? old
+                        : new Cached(now, store.sum(kind, now.minus(Duration.ofDays(d))))).cells();
     }
 
     /** Drops hotspot hours older than the longest window the API serves. */

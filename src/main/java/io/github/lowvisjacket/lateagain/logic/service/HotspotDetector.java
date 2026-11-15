@@ -14,7 +14,9 @@ import java.util.*;
  *       for at least {@link #STALL_AFTER_SECONDS}, and is not at a stop. Each new GPS report while
  *       stalled adds the seconds since the previous report.</li>
  *   <li><b>Bunch</b>: two different trips of the same route and direction closer than
- *       {@link #BUNCH_DISTANCE_M}. Counted at the midpoint, once per snapshot.</li>
+ *       {@link #BUNCH_DISTANCE_M}, both moving. Counted at the midpoint, once per new GPS report,
+ *       so the weight does not depend on how often this runs. Vehicles standing still are left
+ *       out, otherwise buses waiting together at a terminal would count as bunched.</li>
  * </ul>
  * Keeps per-vehicle state between calls, so call {@link #detect} from a single scheduler thread.
  */
@@ -47,6 +49,8 @@ public class HotspotDetector {
 
     private final StopRepository stopRepository;
     private final Map<String, Anchor> anchors = new HashMap<>();
+    /** Pairs that were bunched last time, with the newest GPS time already counted for them. */
+    private Map<String, Long> bunchedPairs = new HashMap<>();
 
     public HotspotDetector(StopRepository stopRepository) {
         this.stopRepository = stopRepository;
@@ -95,13 +99,22 @@ public class HotspotDetector {
             if (v.getRouteId() == null || v.getDirectionId() == null || v.getTripId() == null) continue;
             groups.computeIfAbsent(v.getRouteId() + "|" + v.getDirectionId(), k -> new ArrayList<>()).add(v);
         }
+        Map<String, Long> stillBunched = new HashMap<>();
         for (List<VehiclePositionView> group : groups.values()) {
             for (int i = 0; i < group.size(); i++) {
                 for (int j = i + 1; j < group.size(); j++) {
                     VehiclePositionView a = group.get(i), b = group.get(j);
                     if (a.getTripId().equals(b.getTripId()) || a.getVehicleId().equals(b.getVehicleId())) continue;
+                    if (isStanding(a.getVehicleId()) || isStanding(b.getVehicleId())) continue;
                     if (distanceMeters(a.getLatitude(), a.getLongitude(), b.getLatitude(), b.getLongitude())
                             <= BUNCH_DISTANCE_M) {
+                        String pair = a.getVehicleId().compareTo(b.getVehicleId()) < 0
+                                ? a.getVehicleId() + "|" + b.getVehicleId()
+                                : b.getVehicleId() + "|" + a.getVehicleId();
+                        long newest = Math.max(a.getTime(), b.getTime());
+                        Long counted = bunchedPairs.get(pair);
+                        stillBunched.put(pair, newest);
+                        if (counted != null && newest <= counted) continue; // no new GPS report since last time
                         hits.add(new Hit(HotspotKind.BUNCH,
                                 (a.getLatitude() + b.getLatitude()) / 2,
                                 (a.getLongitude() + b.getLongitude()) / 2, 1));
@@ -109,6 +122,13 @@ public class HotspotDetector {
                 }
             }
         }
+        bunchedPairs = stillBunched;
+    }
+
+    /** True once a vehicle has stayed in one place for {@link #STALL_AFTER_SECONDS}. Needs detectStalls to run first. */
+    private boolean isStanding(String vehicleId) {
+        Anchor a = anchors.get(vehicleId);
+        return a != null && a.lastReport - a.since >= STALL_AFTER_SECONDS;
     }
 
     private boolean isNearStop(double lat, double lon) {

@@ -1,5 +1,6 @@
 package io.github.lowvisjacket.lateagain.logic.service;
 
+import io.github.lowvisjacket.lateagain.data.repository.RouteDelayRepository;
 import io.github.lowvisjacket.lateagain.data.endpoints.VehicleDto;
 import io.github.lowvisjacket.lateagain.data.repository.LocationRepository;
 import io.github.lowvisjacket.lateagain.data.repository.VehiclePositionView;
@@ -17,7 +18,7 @@ import static org.mockito.Mockito.when;
 class VehicleServiceTest {
 
     private final LocationRepository locations = mock(LocationRepository.class);
-    private final DelayStore delays = new DelayStore();
+    private final DelayStore delays = new DelayStore(mock(RouteDelayRepository.class));
     private final VehicleService service = new VehicleService(locations, delays);
 
     private static VehiclePositionView view(String vehicleId, String tripId) {

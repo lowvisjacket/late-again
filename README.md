@@ -14,6 +14,7 @@ See where your ride is right now, and whether it is running late.
 - **Routes.** Search and tick routes to draw their lines and show only their vehicles.
 - **Click anything.** Click a vehicle to see its whole route, fitted to the screen. Click a route line for its live vehicles.
 - **Stops.** Zoom in to street level and the stops appear.
+- **Trouble spots.** A heatmap layer shows where vehicles tend to get stuck or bunch up.
 - **Works everywhere.** Phone bottom sheet, dark mode, keyboard access to vehicles, reduced-motion support.
 
 ## Run it
@@ -42,6 +43,7 @@ The scripts are small and commented, one job each:
 - `vehicles.js` handles the live stream, markers, popups and the status pill.
 - `routes.js` handles the route picker, lines and route details.
 - `stops.js` loads stops for the visible area.
+- `heatmap.js` is the trouble spots layer and its controls.
 - `sheet.js` is the panel and the phone bottom sheet.
 - `util.js` holds shared helpers such as route colours and delay wording.
 
@@ -55,6 +57,7 @@ All under `/api/v1`:
 | `GET /routes/{id}/shapes` | The route's lines as lists of `[lat, lon]` points |
 | `GET /stops?minLat&minLon&maxLat&maxLon` | Stops inside a box |
 | `GET /vehicles` | A snapshot of all vehicles |
+| `GET /heatmap?kind=stall\|bunch&days=7` | Heatmap cells as `[lat, lon, weight]`, `days` from 1 to 30 |
 | `GET /vehicles/stream` | The same snapshot as an SSE `vehicles` event every 5 seconds |
 
 Map data © OpenStreetMap contributors. Transit data from Metro Transit.

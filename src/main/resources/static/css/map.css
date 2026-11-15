@@ -32,7 +32,7 @@
   --r-lg: 28px;
   --r-md: 16px;
   --r-sm: 10px;
-  --panel-w: 360px;
+  --panel-w: 380px;
   --blur: blur(22px) saturate(180%);
 
   /* motion: one easing for everything that is not gesture-driven */
@@ -372,7 +372,11 @@ button, input { font: inherit; color: inherit; }
   font-weight: 800;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap; /* a long label must never wrap or spill out of the badge */
 }
+
+/* In the rankings the badge fills its grid column, with a smaller font so words like "Orange" fit centred. */
+.rank__row .badge { width: 100%; min-width: 0; padding: 0 4px; font-size: 0.75rem; overflow: hidden; }
 
 /* ---------- status pill ---------- */
 
@@ -455,6 +459,33 @@ button, input { font: inherit; color: inherit; }
 
 .panel__head { padding: 18px 20px var(--s3) 68px; }
 
+/* Desktop: the panel's right edge is a handle. sheet.js moves --panel-w while it is dragged. */
+.panel__resize {
+  position: absolute;
+  z-index: 3;
+  top: var(--r-lg); bottom: var(--r-lg); right: -6px;
+  width: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+/* a small grip that only shows when the edge is pointed at, focused or dragged */
+.panel__resize::after {
+  content: "";
+  position: absolute;
+  top: 50%; left: 4px;
+  width: 4px; height: 44px;
+  margin-top: -22px;
+  border-radius: 2px;
+  background: var(--ink-soft);
+  opacity: 0;
+  transition: opacity 0.2s ease, height 0.3s var(--ease), margin-top 0.3s var(--ease);
+}
+
+.panel__resize:hover::after, .panel__resize:focus-visible::after { opacity: 0.7; }
+.panel__resize.is-dragging::after { opacity: 1; height: 64px; margin-top: -32px; background: var(--accent); }
+.panel__resize:focus-visible { outline: none; }
+
 .brand__name {
   margin: 0;
   font-size: 1.625rem;
@@ -496,6 +527,249 @@ button, input { font: inherit; color: inherit; }
 
 .fab[aria-expanded="true"]::before { display: none; }
 .fab[aria-expanded="true"]:hover { background: var(--well); }
+
+/* ---------- tabs: Routes / On-time rankings ---------- */
+
+.tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: none;
+  margin: 0 var(--s4) var(--s3);
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--well);
+}
+
+/* The thumb is a small piece of glass that slides under the chosen tab. */
+.tabs__thumb {
+  position: absolute;
+  top: 3px; bottom: 3px; left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 11px;
+  background: var(--glass-solid);
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 2px 8px rgba(21, 23, 42, 0.14);
+  transition: transform 0.4s var(--ease);
+}
+
+.tabs[data-tab="rank"] .tabs__thumb { transform: translateX(100%); }
+
+.tabs__tab {
+  position: relative; /* above the thumb */
+  min-height: 38px;
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.1s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabs__tab[aria-selected="true"] { color: var(--ink); }
+.tabs__tab:active { transform: scale(0.97); }
+
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.view[hidden] { display: none; }
+
+/* ---------- on-time rankings ---------- */
+
+.rank-intro { padding: 0 20px var(--s3); }
+
+.rank-intro__title { margin: 0; font-size: 1.125rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+
+.rank-intro__line { margin: 2px 0 0; font-size: 0.8125rem; color: var(--ink-soft); }
+
+/* z-index keeps an open menu above the list below it */
+.rank-filters { position: relative; z-index: 2; display: flex; gap: var(--s2); padding: 0 var(--s4) var(--s2); }
+
+/* ---------- dropdown (pick.js) ---------- */
+
+.pick { position: relative; flex: 1; min-width: 0; }
+
+.pick__button {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
+  width: 100%; height: 40px; padding: 0 var(--s3);
+  border: 0; border-radius: 12px; background: var(--well); color: var(--ink);
+  font-size: 0.875rem; font-weight: 600; text-align: left; cursor: pointer;
+  transition: transform 0.1s ease-out, background 0.2s ease;
+}
+.pick__button:active { transform: scale(0.97); }
+.pick__button[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--well)); }
+.pick__value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick__chevron { flex: none; color: var(--ink-soft); transition: transform 0.3s var(--ease); }
+.pick__button[aria-expanded="true"] .pick__chevron { transform: rotate(180deg); }
+
+/* The menu is its own piece of glass. It grows out of the button it belongs to. */
+.pick__menu {
+  position: absolute; z-index: 5; top: calc(100% + 6px); left: 0;
+  min-width: 100%; width: max-content; max-width: 280px;
+  margin: 0; padding: 6px; list-style: none;
+  border-radius: 18px;
+  background: var(--glass-solid);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-sheen), var(--shadow);
+  transform-origin: top left;
+  transition: opacity 0.18s ease, transform 0.3s var(--ease), filter 0.3s var(--ease), visibility 0s;
+}
+.pick--end .pick__menu { left: auto; right: 0; transform-origin: top right; }
+.pick__menu[hidden] {
+  display: block; visibility: hidden; opacity: 0; transform: scale(0.9); filter: blur(6px); pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.18s ease, filter 0.18s ease, visibility 0s 0.18s;
+}
+
+.pick__option {
+  display: flex; align-items: center; gap: var(--s2);
+  min-height: 40px; padding: 0 var(--s3) 0 var(--s2);
+  border-radius: 12px; font-size: 0.9375rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.pick__option small { margin-left: auto; padding-left: var(--s4); font-size: 0.8125rem; font-weight: 500; color: var(--ink-soft); }
+.pick__option.is-active { background: var(--well); }
+.pick__option::before { /* tick, only drawn on the chosen option */
+  content: ""; flex: none; width: 16px; height: 16px;
+  background: var(--accent); opacity: 0;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.2 3.2L13 5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.2 3.2L13 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pick__option[aria-selected="true"]::before { opacity: 1; }
+.pick__option[aria-selected="true"] { color: var(--accent); }
+
+/* Column headings and rows share one grid so the numbers line up. */
+.rank-cols, .rank__row {
+  display: grid;
+  grid-template-columns: 22px 56px minmax(0, 1fr) 56px 80px;
+  align-items: center;
+  column-gap: var(--s2);
+}
+
+.rank-cols {
+  padding: var(--s1) 20px 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.rank-cols[hidden] { display: none; }
+
+/* Rows have a badge and a name where the headings have one "Route", so it covers both columns. */
+.rank-cols__route { grid-column: span 2; }
+
+.rank-cols__sort {
+  justify-self: end;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  /* one line always, so both headings stay level; the size is picked so the bold text plus arrow fits its column */
+  max-width: 100%;
+  font-size: 0.6875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rank-cols__sort[aria-pressed="true"] { color: var(--ink); font-weight: 800; }
+/* The arrow says which way the column is sorted; screen readers get aria-pressed instead. */
+.rank-cols__sort[data-dir="desc"]::after { content: "↓"; margin-left: 2px; }
+.rank-cols__sort[data-dir="asc"]::after { content: "↑"; margin-left: 2px; }
+
+.rank-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--s2) var(--s2) var(--s5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 24px), transparent);
+}
+
+/* A classic scrollbar (Windows, or a mouse on a Mac) would take width from the rows but not from the
+   headings above them, pushing the columns out of line. The fade at the bottom already says "there is more". */
+.rank-scroll { scrollbar-width: none; }
+.rank-scroll::-webkit-scrollbar { display: none; }
+
+.ranks { margin: 0; padding: 0; list-style: none; }
+
+.rank + .rank { margin-top: 2px; }
+
+/* Each row is filled with its route colour up to its on-time share, like liquid in a glass tube.
+   The share is also written as a number, so the fill is never the only cue. */
+.rank__row {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--s2) var(--s3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.1s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rank__row::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill);
+  border-radius: var(--r-md);
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--c) 8%, transparent),
+    color-mix(in srgb, var(--c) 24%, transparent));
+  box-shadow: inset 0 1px 0 var(--glass-sheen);
+  transition: background 0.2s ease;
+  animation: fill-in 0.6s var(--ease) backwards;
+}
+
+.rank__row > * { position: relative; } /* text sits above the fill */
+
+.rank__row:hover::before {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--c) 16%, transparent),
+    color-mix(in srgb, var(--c) 36%, transparent));
+}
+
+.rank__row:active { transform: scale(0.98); }
+.rank__row:focus-visible { outline-offset: -2px; }
+
+@keyframes fill-in { from { width: 0; } }
+
+.rank__place { font-size: 0.8125rem; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+.rank__name { min-width: 0; display: flex; flex-direction: column; }
+
+.rank__label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.rank__award { font-size: 0.6875rem; font-weight: 700; color: var(--live); line-height: 1.2; white-space: nowrap; }
+
+.rank__share { justify-self: end; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+.rank__delay { justify-self: end; font-size: 0.8125rem; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.rank-thin { margin: var(--s3) var(--s3) 0; font-size: 0.8125rem; color: var(--ink-soft); }
+.rank-thin[hidden] { display: none; }
+.rank-thin summary { min-height: 32px; font-weight: 700; cursor: pointer; }
+.rank-thin p { margin: 0; }
+
+.rank-note {
+  margin: var(--s4) var(--s2) 0;
+  padding: var(--s3) 14px;
+  border-radius: var(--r-md);
+  background: var(--well);
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.rank-note strong { display: block; color: var(--ink); }
+.rank-note__credit { display: block; margin-top: var(--s2); }
 
 /* ---------- search ---------- */
 
@@ -633,6 +907,153 @@ button, input { font: inherit; color: inherit; }
 .btn:active { transform: scale(0.97); }
 .btn[hidden] { display: none; }
 
+/* ---------- trouble spots: the heatmap layer button, its popover and the legend chip ---------- */
+
+.layers {
+  position: fixed;
+  z-index: 1100;
+  top: calc(var(--gutter) + 48px); right: var(--gutter);
+  width: 44px; height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.1s ease-out, color 0.2s ease;
+}
+
+.layers:active { transform: scale(0.94); }
+.layers[data-on="true"] { color: var(--accent); }
+
+/* Stays on the map while a layer is showing, so the colours always have a meaning. */
+.heat-key {
+  position: fixed;
+  z-index: 1100;
+  top: calc(var(--gutter) + 50px); right: calc(var(--gutter) + 44px + var(--s2));
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: opacity 0.2s ease, transform 0.35s var(--ease), visibility 0s;
+}
+
+.heat-key[hidden] {
+  display: flex;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(12px) scale(0.94);
+  transition: opacity 0.15s ease, transform 0.2s ease, visibility 0s 0.2s;
+}
+
+.heat-key__bar, .heat__bar { height: 8px; border-radius: 4px; background: var(--ramp); }
+.heat-key__bar { width: 44px; }
+
+/* The popover is its own piece of glass. It grows out of the button it belongs to. */
+.heat {
+  position: fixed;
+  z-index: 1105;
+  top: calc(var(--gutter) + 48px + 44px + var(--s2)); right: var(--gutter);
+  width: min(312px, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100dvh - 2 * var(--gutter) - 100px);
+  overflow-y: auto;
+  padding: var(--s3);
+  border-radius: 24px;
+  background: var(--glass-solid);
+  transform-origin: calc(100% - 22px) -8px;
+  transition: opacity 0.18s ease, transform 0.35s var(--ease), filter 0.3s var(--ease), visibility 0s;
+}
+
+.heat[hidden] {
+  display: block;
+  visibility: hidden;
+  opacity: 0;
+  transform: scale(0.88);
+  filter: blur(6px);
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.18s ease, filter 0.18s ease, visibility 0s 0.18s;
+}
+
+/* Text is inset by the same amount as the text inside the option rows, so everything shares one left edge. */
+.heat__title { margin: var(--s1) var(--s3) 0; font-size: 1.0625rem; font-weight: 800; letter-spacing: -0.02em; }
+.heat__sub { margin: 2px var(--s3) var(--s3); font-size: 0.8125rem; color: var(--ink-soft); }
+.heat fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.heat__kinds { display: grid; gap: 2px; }
+
+.heat__opt {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  column-gap: var(--s3);
+  align-items: center;
+  min-height: 44px;
+  padding: 10px var(--s3);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.heat__opt:hover { background: var(--well); }
+.heat__opt:has(input:checked) { background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.heat__opt:has(input:focus-visible), .seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.heat__opt input, .seg input { position: absolute; opacity: 0; pointer-events: none; }
+.heat__opt b { font-size: 0.9375rem; font-weight: 650; }
+.heat__opt small { grid-column: 2; margin-top: 1px; font-size: 0.8125rem; line-height: 1.35; color: var(--ink-soft); }
+
+/* A swatch of the layer's own colours; a plain ring for "Off". */
+.heat__dot { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--off); }
+.heat__dot--stall { background: linear-gradient(135deg, #ffb300, #e5352b); box-shadow: none; }
+.heat__dot--bunch { background: linear-gradient(135deg, #22b8cf, #6d3bf5); box-shadow: none; }
+
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: var(--s3);
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--well);
+  transition: opacity 0.2s ease;
+}
+
+.heat .seg { padding: 3px; }
+.seg:has(input:disabled) { opacity: 0.45; pointer-events: none; }
+
+.seg label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  border-radius: 11px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.seg label:has(input:checked) {
+  color: var(--ink);
+  background: var(--glass-solid);
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 2px 8px rgba(21, 23, 42, 0.14);
+}
+
+.heat__legend {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s4) var(--s3) 0;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.heat__note { margin: var(--s3) var(--s3) var(--s1); font-size: 0.75rem; line-height: 1.4; color: var(--ink-soft); }
+.heat__note .link-btn { margin: 0 0 0 var(--s1); }
+.heat__legend[hidden], .heat__note[hidden] { display: none; }
+
 /* ---------- desktop only: closed panel slides out the way it came in ---------- */
 
 @media (min-width: 721px) {
@@ -652,6 +1073,12 @@ button, input { font: inherit; color: inherit; }
   .fab { display: none; }
 
   .status { left: 50%; right: auto; transform: translateX(-50%); }
+
+  /* the status pill is centred here, so the layer button shares its row and the chip shows only the colours */
+  .layers { top: calc(var(--gutter) - 4px); }
+  .heat { top: calc(var(--gutter) + 40px + var(--s2)); }
+  .heat-key { top: calc(var(--gutter) + 48px); right: var(--gutter); height: 28px; padding: 0 10px; }
+  .heat-key__text { display: none; }
 
   .empty { left: 50%; top: 64px; bottom: auto; }
 
@@ -675,6 +1102,8 @@ button, input { font: inherit; color: inherit; }
     cursor: grab;
   }
 
+  .panel__resize { display: none; } /* the sheet is resized by dragging it up and down instead */
+
   .panel__grabber {
     display: block;
     width: 100%; height: 26px;
@@ -697,6 +1126,7 @@ button, input { font: inherit; color: inherit; }
 
   /* the part of the sheet below the screen edge still needs to be scrollable into view */
   .routes { padding-bottom: calc(var(--sheet-rest, 0px) + var(--s5) + env(safe-area-inset-bottom)); }
+  .rank-scroll { padding-bottom: calc(var(--sheet-rest, 0px) + var(--s5) + env(safe-area-inset-bottom)); }
 
   .leaflet-control-zoom { display: none; }
 

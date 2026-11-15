@@ -1,6 +1,9 @@
 package io.github.lowvisjacket.lateagain.data.endpoints;
 
+import io.github.lowvisjacket.lateagain.data.entity.RouteDelay;
+import io.github.lowvisjacket.lateagain.logic.service.DelayStore;
 import io.github.lowvisjacket.lateagain.logic.service.RouteService;
+import org.apache.coyote.Response;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -13,9 +16,11 @@ import java.util.List;
 public class v1API {
 
     private final RouteService routeService;
+    private final DelayStore delayStore;
 
-    public v1API(RouteService routeService) {
+    public v1API(RouteService routeService, DelayStore delayStore) {
         this.routeService = routeService;
+        this.delayStore = delayStore;
     }
 
     /** GET /api/v1/routes : [{id, label}] for the route picker. */
@@ -33,5 +38,16 @@ public class v1API {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(Duration.ofHours(1)))
                 .body(routeService.getRouteShapes(id));
+    }
+
+    /**
+     * GET /api/v1/routes/stats/leaderboard : how reliably each route ran over the last 7 days.
+     * Summarised numbers only. Cached for a minute so the page cannot make the database redo the sums on every click.
+     */
+    @GetMapping("/routes/stats/leaderboard")
+    public ResponseEntity<List<RouteReliabilityDto>> getRouteLeaderboard() {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(1)))
+                .body(delayStore.getLeaderboard());
     }
 }

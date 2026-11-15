@@ -1,10 +1,12 @@
 // Entry point: builds the Leaflet map and connects the pieces.
 // Leaflet is loaded by a plain <script> tag before this module, so `L` already exists.
 /* global L */
-import { initPanel } from './sheet.js';
+import { initPanel, initTabs } from './sheet.js';
 import { initRoutes } from './routes.js';
 import { initVehicles } from './vehicles.js';
 import { initStops } from './stops.js';
+import { initLeaderboard } from './leaderboard.js';
+import { initHeatmap } from './heatmap.js';
 
 const MINNEAPOLIS = [44.9778, -93.265];
 const FAR_ZOOM = 13; // below this, vehicle markers shrink to dots
@@ -45,7 +47,7 @@ const panel = initPanel({
   body: $('panel-body'),
   fab: $('panel-toggle'),
   grabber: $('panel-grabber'),
-  peekAnchor: $('search-box'),
+  peekAnchor: $('panel-tabs'),
 });
 
 const vehicles = initVehicles({
@@ -82,10 +84,54 @@ const routes = initRoutes({
   isPhone: () => panel.isPhone(),
   // Keep a route clear of the floating chrome when the map flies to it.
   getFitPadding: () => ({
-    paddingTopLeft: [!panel.isPhone() && panel.isOpen() ? 392 : 24, 72],
+    paddingTopLeft: [!panel.isPhone() && panel.isOpen() ? panel.width() + 32 : 24, 72],
     paddingBottomRight: [24, panel.coveredBottom() + 24],
   }),
   onSelectionChange: (selected) => vehicles.setFilter(selected),
+});
+
+const leaderboard = initLeaderboard({
+  els: {
+    period: $('rank-period'),
+    days: $('rank-days'),
+    cols: $('rank-cols'),
+    sortOnTime: $('rank-sort-ontime'),
+    sortDelay: $('rank-sort-delay'),
+    list: $('rank-list'),
+    message: $('rank-message'),
+    messageText: $('rank-message-text'),
+    retry: $('rank-retry'),
+    thin: $('rank-thin'),
+    thinSummary: $('rank-thin-summary'),
+    thinText: $('rank-thin-text'),
+  },
+  labelFor: (id) => routes.labelFor(id),
+  // Picking a ranked route shows it on the map; on a phone the sheet drops so the map is visible.
+  // On a phone a half-open sheet has no room for a menu, so opening one lifts the sheet all the way.
+  onMenuOpen: () => panel.expand(),
+  onPick: (id) => {
+    panel.lower();
+    routes.show(id);
+  },
+});
+
+initTabs($('panel-tabs'), (viewId) => {
+  panel.lift();
+  if (viewId === 'rank-view') leaderboard.show();
+});
+
+initHeatmap({
+  map,
+  els: {
+    toggle: $('heat-toggle'),
+    pop: $('heat'),
+    key: $('heat-key'),
+    keyText: $('heat-key-text'),
+    legend: $('heat-legend'),
+    note: $('heat-note'),
+    noteText: $('heat-note-text'),
+    retry: $('heat-retry'),
+  },
 });
 
 initStops(map);

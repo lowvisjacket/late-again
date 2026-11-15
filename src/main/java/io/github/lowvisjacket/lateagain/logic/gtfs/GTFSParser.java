@@ -5,18 +5,27 @@ import io.github.lowvisjacket.lateagain.data.entity.*;
 import io.github.lowvisjacket.lateagain.data.repository.AlertMessageRepository;
 import io.github.lowvisjacket.lateagain.data.repository.DirectionRepository;
 import io.github.lowvisjacket.lateagain.data.repository.LocationRepository;
+import io.github.lowvisjacket.lateagain.data.repository.RouteDelayRepository;
 import io.github.lowvisjacket.lateagain.data.repository.RouteRepository;
 import io.github.lowvisjacket.lateagain.data.repository.VehicleRepository;
 import io.github.lowvisjacket.lateagain.logic.service.DelayStore;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class GTFSParser {
+
+    /** Delay history is sampled at most this often (seconds of feed time). Keeps route_delay from growing too fast. */
+    static final long SAMPLE_INTERVAL_SECONDS = 60;
 
     private final VehicleRepository vehicleRepository;
     private final LocationRepository locationRepository;
@@ -24,18 +33,24 @@ public class GTFSParser {
     private final RouteRepository routeRepository;
     private final AlertMessageRepository alertMessageRepository;
     private final DelayStore delayStore;
+    private final RouteDelayRepository routeDelayRepository;
+
+    /** Feed time (epoch seconds) of the last delay sample we saved. Throttles the history writes. */
+    private volatile long lastSampleEpoch = 0;
 
     public GTFSParser(VehicleRepository vehicleRepository,
                       LocationRepository locationRepository,
                       DirectionRepository directionRepository,
                       RouteRepository routeRepository,
-                      AlertMessageRepository alertMessageRepository, DelayStore delayStore) {
+                      AlertMessageRepository alertMessageRepository, DelayStore delayStore,
+                      RouteDelayRepository routeDelayRepository) {
         this.vehicleRepository = vehicleRepository;
         this.locationRepository = locationRepository;
         this.directionRepository = directionRepository;
         this.routeRepository = routeRepository;
         this.alertMessageRepository = alertMessageRepository;
         this.delayStore = delayStore;
+        this.routeDelayRepository = routeDelayRepository;
     }
 
     /*
@@ -89,41 +104,85 @@ public class GTFSParser {
        updateDelays(message);
     }
 
+    /** The delay found for a trip: seconds (positive = late, negative = early) and the stop it was measured at. */
+    private record NextStopDelay(int seconds, String stopId) {}
+
     /**
      * Rebuilds the delay of every running trip from a trip-update feed and swaps it into the DelayStore.
      * Does nothing if the feed had no trip updates at all, so a bad or empty poll never wipes the old delays.
+     * About once a minute it also saves the delays as history rows (see {@link #saveDelaySamples}).
      */
     private void updateDelays(FeedMessage feed) {
         Map<String, Integer> delays = new HashMap<>();
+        List<RouteDelay> samples = new ArrayList<>();
         boolean sawTripUpdate = false;
+        Instant sampledAt = feed.getHeader().hasTimestamp()
+                ? Instant.ofEpochSecond(feed.getHeader().getTimestamp()) : Instant.now();
 
         for (FeedEntity entity : feed.getEntityList()) {
             if (!entity.hasTripUpdate()) continue;
             sawTripUpdate = true;
 
             TripUpdate update = entity.getTripUpdate();
-            if (!update.getTrip().hasTripId()) continue;
-            Integer delay = nextStopDelay(update);
-            if (delay != null) delays.put(update.getTrip().getTripId(), delay);
+            TripDescriptor trip = update.getTrip();
+            if (!trip.hasTripId()) continue;
+            NextStopDelay next = nextStopDelay(update);
+            if (next == null) continue;
+
+            delays.put(trip.getTripId(), next.seconds());
+
+            // history rows need a route to group by, so trips without one are not sampled
+            if (trip.hasRouteId()) {
+                samples.add(RouteDelay.builder()
+                        .routeId(trip.getRouteId())
+                        .tripId(trip.getTripId())
+                        .directionId(trip.hasDirectionId() ? trip.getDirectionId() : null)
+                        .stopId(next.stopId().isEmpty() ? null : next.stopId())
+                        .delaySeconds(next.seconds())
+                        .sampledAt(sampledAt)
+                        .build());
+            }
         }
 
-        if (sawTripUpdate) delayStore.replaceAll(delays);
+        if (!sawTripUpdate) return;
+        delayStore.replaceAll(delays);   // live view first: it must never depend on the history write
+        saveDelaySamples(samples, sampledAt);
     }
 
     /**
-     * Delay in seconds at the trip's next stop (positive = late, negative = early), or null if there is no estimate.
+     * Saves one history row per trip, but only if at least SAMPLE_INTERVAL_SECONDS of feed time have passed since the
+     * last save. A failed save is logged and retried on the next poll; it never breaks the live feed.
+     */
+    private void saveDelaySamples(List<RouteDelay> samples, Instant sampledAt) {
+        long feedEpoch = sampledAt.getEpochSecond();
+        if (samples.isEmpty() || feedEpoch - lastSampleEpoch < SAMPLE_INTERVAL_SECONDS) return;
+
+        try {
+            routeDelayRepository.saveAll(samples);
+            lastSampleEpoch = feedEpoch;
+        } catch (RuntimeException ex) {
+            log.warn("Could not save {} delay samples", samples.size(), ex);
+        }
+    }
+
+    /**
+     * Delay at the trip's next stop (positive = late, negative = early), or null if there is no estimate.
      * Looks at the first stop update that actually has data: NO_DATA and SKIPPED ones are passed over. Uses the
      * departure delay, else the arrival delay. If that first real stop carries no delay value, the answer is
      * "no estimate" rather than guessing from a later stop.
      */
-    private static Integer nextStopDelay(TripUpdate update) {
+    private static NextStopDelay nextStopDelay(TripUpdate update) {
         for (TripUpdate.StopTimeUpdate stop : update.getStopTimeUpdateList()) {
             TripUpdate.StopTimeUpdate.ScheduleRelationship relationship = stop.getScheduleRelationship();
             if (relationship == TripUpdate.StopTimeUpdate.ScheduleRelationship.NO_DATA
                     || relationship == TripUpdate.StopTimeUpdate.ScheduleRelationship.SKIPPED) continue;
 
-            if (stop.hasDeparture() && stop.getDeparture().hasDelay()) return stop.getDeparture().getDelay();
-            if (stop.hasArrival() && stop.getArrival().hasDelay()) return stop.getArrival().getDelay();
+            if (stop.hasDeparture() && stop.getDeparture().hasDelay()) {
+                return new NextStopDelay(stop.getDeparture().getDelay(), stop.getStopId());
+            }
+            if (stop.hasArrival() && stop.getArrival().hasDelay()) {
+                return new NextStopDelay(stop.getArrival().getDelay(), stop.getStopId());
+            }
             return null;
         }
         return null;

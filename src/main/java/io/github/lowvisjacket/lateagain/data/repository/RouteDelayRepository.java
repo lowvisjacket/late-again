@@ -55,10 +55,10 @@ public interface RouteDelayRepository extends JpaRepository<RouteDelay, Long> {
                            extract(hour FROM sampled_at AT TIME ZONE 'America/Chicago') AS local_hour,
                            extract(dow FROM sampled_at AT TIME ZONE 'America/Chicago') AS local_day
                     FROM route_delay
-                    WHERE route_id IS NOT NULL AND sampled_at >= :since
+                    WHERE route_id IS NOT NULL AND feed = :feed AND sampled_at >= :since
                 ) AS local_samples
             ) AS labelled
             GROUP BY route_id, CUBE (period, weekend)
             """, nativeQuery = true)
-    List<RouteDelaySummary> summariseSince(@Param("since") Instant since);
+    List<RouteDelaySummary> summariseSince(@Param("since") Instant since, @Param("feed") String feed);
 }

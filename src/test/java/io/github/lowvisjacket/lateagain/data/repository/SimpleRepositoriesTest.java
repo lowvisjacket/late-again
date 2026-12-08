@@ -53,10 +53,10 @@ class SimpleRepositoriesTest extends RepositoryTestBase {
 
     @Test
     void stopRoundTrips() {
-        stops.saveAndFlush(Stop.builder().stopId(56001L).latitude(44.97).longitude(-93.27).description("Nicollet Mall").build());
+        stops.saveAndFlush(Stop.builder().stopId("56001").latitude(44.97).longitude(-93.27).description("Nicollet Mall").build());
         flushAndClear();
 
-        Stop found = stops.findById(56001L).orElseThrow();
+        Stop found = stops.findById("56001").orElseThrow();
         assertThat(found.getLatitude()).isEqualTo(44.97);
         assertThat(found.getLongitude()).isEqualTo(-93.27);
         assertThat(found.getDescription()).isEqualTo("Nicollet Mall");
@@ -64,13 +64,13 @@ class SimpleRepositoriesTest extends RepositoryTestBase {
 
     @Test
     void stopWithOutOfRangeLatitudeIsRejected() {
-        Stop bad = Stop.builder().stopId(1L).latitude(91.0).longitude(0.0).build();
+        Stop bad = Stop.builder().stopId("1").latitude(91.0).longitude(0.0).build();
         assertThatThrownBy(() -> stops.saveAndFlush(bad)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
     void stopWithOutOfRangeLongitudeIsRejected() {
-        Stop bad = Stop.builder().stopId(2L).latitude(0.0).longitude(-181.0).build();
+        Stop bad = Stop.builder().stopId("2").latitude(0.0).longitude(-181.0).build();
         assertThatThrownBy(() -> stops.saveAndFlush(bad)).isInstanceOf(DataIntegrityViolationException.class);
     }
 

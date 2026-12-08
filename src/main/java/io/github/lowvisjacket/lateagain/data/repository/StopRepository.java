@@ -11,7 +11,7 @@ import java.util.List;
  * Standard CRUD methods come from {@link JpaRepository}.
  */
 @Repository
-public interface StopRepository extends JpaRepository<Stop, Long> {
+public interface StopRepository extends JpaRepository<Stop, String> {
 
     /** Stops inside a latitude/longitude box (edges included). Served by idx_stop_latitude_longitude. */
     List<Stop> findByLatitudeBetweenAndLongitudeBetween(double minLat, double maxLat, double minLon, double maxLon);

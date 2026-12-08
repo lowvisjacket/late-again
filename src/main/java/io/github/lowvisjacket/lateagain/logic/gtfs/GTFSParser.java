@@ -1,6 +1,7 @@
 package io.github.lowvisjacket.lateagain.logic.gtfs;
 
 import com.google.transit.realtime.GtfsRealtime.*;
+import io.github.lowvisjacket.lateagain.config.TransitAgencies.Agency;
 import io.github.lowvisjacket.lateagain.data.entity.*;
 import io.github.lowvisjacket.lateagain.data.repository.AlertMessageRepository;
 import io.github.lowvisjacket.lateagain.data.repository.DirectionRepository;
@@ -19,7 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
+import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Service
 public class GTFSParser {
@@ -34,16 +35,16 @@ public class GTFSParser {
     private final AlertMessageRepository alertMessageRepository;
     private final DelayStore delayStore;
     private final RouteDelayRepository routeDelayRepository;
+    private final TripIndex tripIndex;
 
-    /** Feed time (epoch seconds) of the last delay sample we saved. Throttles the history writes. */
-    private volatile long lastSampleEpoch = 0;
-
+    /** Per agency: feed time (epoch seconds) of the last delay sample we saved. Throttles the history writes. */
+    private final Map<String, Long> lastSampleEpoch = new ConcurrentHashMap<>();
     public GTFSParser(VehicleRepository vehicleRepository,
                       LocationRepository locationRepository,
                       DirectionRepository directionRepository,
                       RouteRepository routeRepository,
                       AlertMessageRepository alertMessageRepository, DelayStore delayStore,
-                      RouteDelayRepository routeDelayRepository) {
+                      RouteDelayRepository routeDelayRepository, TripIndex tripIndex) {
         this.vehicleRepository = vehicleRepository;
         this.locationRepository = locationRepository;
         this.directionRepository = directionRepository;
@@ -51,6 +52,7 @@ public class GTFSParser {
         this.alertMessageRepository = alertMessageRepository;
         this.delayStore = delayStore;
         this.routeDelayRepository = routeDelayRepository;
+        this.tripIndex = tripIndex;
     }
 
     /*
@@ -86,22 +88,36 @@ public class GTFSParser {
      *   .getLicensePlate() the plate, if the agency provides it    -> Vehicle.licensePlate
      *   Every field is optional, so an empty id means "not provided".
      */
-    public void parse(InputStream inputStream) throws IOException {
+    public void parse(InputStream inputStream, Agency agency) throws IOException {
        FeedMessage message = FeedMessage.parseFrom(inputStream);
 
        for (FeedEntity entity: message.getEntityList()) {
            if (entity.hasTripUpdate() && entity.getTripUpdate().hasVehicle()) {
-               ensureVehicle(entity.getTripUpdate().getVehicle());
+               ensureVehicle(entity.getTripUpdate().getVehicle(), agency);
            }
            if (entity.hasAlert()) {
                saveAlert(entity.getAlert());
            }
            if (entity.hasVehicle()) {
-               saveLocation(entity.getVehicle(), message.getHeader().getTimestamp());
+               saveLocation(entity.getVehicle(), message.getHeader().getTimestamp(), agency);
            }
        }
 
-       updateDelays(message);
+       updateDelays(message, agency);
+    }
+
+    /**
+     * Route and direction of a trip, both already prefixed. The feed's own values win; when it leaves them out
+     * (Rochester sends only the trip id) they come from the agency's static schedule. Either part may be null.
+     */
+    private TripIndex.Trip routeOf(TripDescriptor trip, Agency agency) {
+        String tripId = trip.hasTripId() ? agency.prefixed(trip.getTripId()) : null;
+        TripIndex.Trip scheduled = tripIndex.get(agency.id(), tripId);
+        String routeId = trip.hasRouteId() ? agency.prefixed(trip.getRouteId())
+                : scheduled == null ? null : scheduled.routeId();
+        Integer directionId = trip.hasDirectionId() ? Integer.valueOf(trip.getDirectionId())
+                : scheduled == null ? null : scheduled.directionId();
+        return new TripIndex.Trip(routeId, directionId);
     }
 
     /** The delay found for a trip: seconds (positive = late, negative = early) and the stop it was measured at. */
@@ -112,7 +128,7 @@ public class GTFSParser {
      * Does nothing if the feed had no trip updates at all, so a bad or empty poll never wipes the old delays.
      * About once a minute it also saves the delays as history rows (see {@link #saveDelaySamples}).
      */
-    private void updateDelays(FeedMessage feed) {
+    private void updateDelays(FeedMessage feed, Agency agency) {
         Map<String, Integer> delays = new HashMap<>();
         List<RouteDelay> samples = new ArrayList<>();
         boolean sawTripUpdate = false;
@@ -129,37 +145,40 @@ public class GTFSParser {
             NextStopDelay next = nextStopDelay(update);
             if (next == null) continue;
 
-            delays.put(trip.getTripId(), next.seconds());
+            String tripId = agency.prefixed(trip.getTripId());
+            delays.put(tripId, next.seconds());
 
             // history rows need a route to group by, so trips without one are not sampled
-            if (trip.hasRouteId()) {
+            TripIndex.Trip onRoute = routeOf(trip, agency);
+            if (onRoute.routeId() != null) {
                 samples.add(RouteDelay.builder()
-                        .routeId(trip.getRouteId())
-                        .tripId(trip.getTripId())
-                        .directionId(trip.hasDirectionId() ? trip.getDirectionId() : null)
-                        .stopId(next.stopId().isEmpty() ? null : next.stopId())
+                        .routeId(onRoute.routeId())
+                        .tripId(tripId)
+                        .directionId(onRoute.directionId())
+                        .stopId(agency.prefixed(next.stopId()))
                         .delaySeconds(next.seconds())
                         .sampledAt(sampledAt)
+                        .feed(agency.id())
                         .build());
             }
         }
 
         if (!sawTripUpdate) return;
-        delayStore.replaceAll(delays);   // live view first: it must never depend on the history write
-        saveDelaySamples(samples, sampledAt);
+        delayStore.replaceAll(agency.id(), delays);   // live view first: it must never depend on the history write
+        saveDelaySamples(samples, sampledAt, agency.id());
     }
 
     /**
      * Saves one history row per trip, but only if at least SAMPLE_INTERVAL_SECONDS of feed time have passed since the
      * last save. A failed save is logged and retried on the next poll; it never breaks the live feed.
      */
-    private void saveDelaySamples(List<RouteDelay> samples, Instant sampledAt) {
+    private void saveDelaySamples(List<RouteDelay> samples, Instant sampledAt, String feed) {
         long feedEpoch = sampledAt.getEpochSecond();
-        if (samples.isEmpty() || feedEpoch - lastSampleEpoch < SAMPLE_INTERVAL_SECONDS) return;
+        if (samples.isEmpty() || feedEpoch - lastSampleEpoch.getOrDefault(feed, 0L) < SAMPLE_INTERVAL_SECONDS) return;
 
         try {
             routeDelayRepository.saveAll(samples);
-            lastSampleEpoch = feedEpoch;
+            lastSampleEpoch.put(feed, feedEpoch);
         } catch (RuntimeException ex) {
             log.warn("Could not save {} delay samples", samples.size(), ex);
         }
@@ -188,17 +207,17 @@ public class GTFSParser {
         return null;
     }
 
-    /** Inserts the vehicle if we haven't seen it before. Returns its id, or null if the feed gave none. */
-    private String ensureVehicle(VehicleDescriptor descriptor) {
-        String vehicleId = descriptor.getId();
-        if (vehicleId.isEmpty()) return null;
+    /** Inserts the vehicle if we haven't seen it before. Returns its (prefixed) id, or null if the feed gave none. */
+    private String ensureVehicle(VehicleDescriptor descriptor, Agency agency) {
+        String vehicleId = agency.prefixed(descriptor.getId());
+        if (vehicleId == null) return null;
 
         if (!vehicleRepository.existsById(vehicleId)) {
             Vehicle vehicle = new Vehicle();
             vehicle.setId(vehicleId);
             // licensePlate is NOT NULL: use the real plate, else the label, else the id.
             vehicle.setLicensePlate(!descriptor.getLicensePlate().isEmpty() ? descriptor.getLicensePlate()
-                    : !descriptor.getLabel().isEmpty() ? descriptor.getLabel() : vehicleId);
+                    : !descriptor.getLabel().isEmpty() ? descriptor.getLabel() : descriptor.getId());
             if (!descriptor.getLabel().isEmpty()) vehicle.setDescription(descriptor.getLabel());
             vehicleRepository.save(vehicle);
         }
@@ -206,32 +225,34 @@ public class GTFSParser {
     }
 
     /** Saves one Location row (append-only) for a VehiclePosition. Skipped if it has no coordinates. */
-    private void saveLocation(VehiclePosition position, long feedTimestamp) {
+    private void saveLocation(VehiclePosition position, long feedTimestamp, Agency agency) {
         if (!position.hasPosition()) return;
         Position pos = position.getPosition();
         TripDescriptor trip = position.getTrip();
 
         Location location = new Location();
+        location.setFeed(agency.id());
 
         if (position.hasVehicle()) {
-            String vehicleId = ensureVehicle(position.getVehicle());
+            String vehicleId = ensureVehicle(position.getVehicle(), agency);
             if (vehicleId != null) location.setVehicle(vehicleRepository.getReferenceById(vehicleId));
         }
 
-        if (trip.hasTripId()) location.setTripId(trip.getTripId());
+        if (trip.hasTripId()) location.setTripId(agency.prefixed(trip.getTripId()));
 
-        if (trip.hasDirectionId()) {
-            location.setDirectionId(trip.getDirectionId());
+        TripIndex.Trip onRoute = routeOf(trip, agency);
+        if (onRoute.directionId() != null) {
+            location.setDirectionId(onRoute.directionId());
             // text label (for example "Northbound") from the direction table, if we have it
-            if (trip.hasRouteId()) {
-                directionRepository.findById(new DirectionId(trip.getRouteId(), trip.getDirectionId()))
+            if (onRoute.routeId() != null) {
+                directionRepository.findById(new DirectionId(onRoute.routeId(), onRoute.directionId()))
                         .ifPresent(d -> location.setDirection(d.getDirectionName()));
             }
         }
 
-        if (trip.hasRouteId()) {
+        if (onRoute.routeId() != null) {
             // null if the route isn't in our table yet (the FK would otherwise reject the row)
-            Route route = routeRepository.findById(trip.getRouteId()).orElse(null);
+            Route route = routeRepository.findById(onRoute.routeId()).orElse(null);
             location.setRoute(route);
         }
 

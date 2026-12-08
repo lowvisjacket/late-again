@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Replaces all shape data (shape_point and route_shape) with a freshly loaded copy.
+ * Replaces one agency's shape data (shape_point and route_shape) with a freshly loaded copy. Other agencies' shapes are left alone.
  * <p>
  * Plain JDBC batches are used on purpose: shapes.txt has about 500,000 rows, and going through
  * JPA's save() would run a SELECT per row (the ids are assigned, so Hibernate cannot tell whether
@@ -31,13 +31,13 @@ public class ShapeStoreService {
     }
 
     @Transactional
-    public void replaceAll(List<ShapePoint> points, List<RouteShape> links) {
-        jdbc.update("DELETE FROM route_shape");
-        jdbc.update("DELETE FROM shape_point");
+    public void replaceAll(String feed, List<ShapePoint> points, List<RouteShape> links) {
+        jdbc.update("DELETE FROM route_shape WHERE route_id IN (SELECT id FROM route WHERE feed = ?)", feed);
+        jdbc.update("DELETE FROM shape_point WHERE feed = ?", feed);
 
         jdbc.batchUpdate("""
-                INSERT INTO shape_point (shape_id, sequence, latitude, longitude, distance_traveled)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO shape_point (shape_id, sequence, latitude, longitude, distance_traveled, feed)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """, points, BATCH_SIZE, (ps, p) -> {
             ps.setString(1, p.getId().getShapeId());
             ps.setInt(2, p.getId().getSequence());
@@ -45,11 +45,12 @@ public class ShapeStoreService {
             ps.setDouble(4, p.getLongitude());
             if (p.getDistanceTraveled() == null) ps.setNull(5, Types.DOUBLE);
             else ps.setDouble(5, p.getDistanceTraveled());
+            ps.setString(6, feed);
         });
 
         // route_shape.route_id is a foreign key: skip links to routes we don't have, or one bad row
         // would fail the whole batch.
-        Set<String> knownRoutes = new HashSet<>(jdbc.queryForList("SELECT id FROM route", String.class));
+        Set<String> knownRoutes = new HashSet<>(jdbc.queryForList("SELECT id FROM route WHERE feed = ?", String.class, feed));
         List<RouteShape> usable = links.stream()
                 .filter(l -> knownRoutes.contains(l.getId().getRouteId()))
                 .toList();

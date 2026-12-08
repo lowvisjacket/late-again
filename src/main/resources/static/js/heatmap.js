@@ -1,13 +1,13 @@
 // The "trouble spots" map layer: a heatmap of where vehicles got stuck or bunched up.
 // The server sends [[lat, lon, weight], ...]; Leaflet.heat (loaded by a <script> tag) draws it.
 /* global L */
+import { forAgency, currentAgency } from './util.js';
 
 const KINDS = {
   stall: { name: 'Stuck spots', gradient: { 0.25: '#ffd24a', 0.55: '#ff8a1f', 1: '#e5352b' } },
   bunch: { name: 'Bunching', gradient: { 0.25: '#5fd4e6', 0.55: '#3d7df5', 1: '#6d3bf5' } },
 };
 const PERIOD = { 1: 'last 24 hours', 7: 'last 7 days', 30: 'last 30 days' };
-const NOTE = 'Based on vehicle positions this app has recorded. Unofficial, not affiliated with Metro Transit.';
 
 // The legend bar is the same colours the layer is drawn with.
 const ramp = (gradient) => `linear-gradient(90deg, ${Object.values(gradient).join(', ')})`;
@@ -56,7 +56,7 @@ export function initHeatmap({ map, els }) {
     say('Loading…');
     let points = null;
     try {
-      const response = await fetch(`/api/v1/heatmap?kind=${kind}&days=${days}`);
+      const response = await fetch(forAgency(`/api/v1/heatmap?kind=${kind}&days=${days}`));
       if (response.ok) points = await response.json();
     } catch {
       // handled below: points stays null
@@ -80,7 +80,7 @@ export function initHeatmap({ map, els }) {
     keyText.textContent = `${name}, ${PERIOD[days]}`;
     key.hidden = false;
     legend.hidden = false;
-    say(NOTE);
+    say(`Based on vehicle positions this app has recorded. Unofficial, not affiliated with ${currentAgency().operator}.`);
   }
 
   function setOpen(open) {
@@ -101,4 +101,9 @@ export function initHeatmap({ map, els }) {
   document.addEventListener('pointerdown', (e) => {
     if (!pop.hidden && !pop.contains(e.target) && !toggle.contains(e.target)) setOpen(false);
   });
+
+  return {
+    /** Another city was picked: redraw the layer that is on, for that city. */
+    reload: show,
+  };
 }

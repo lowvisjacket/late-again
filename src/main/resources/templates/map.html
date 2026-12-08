@@ -79,7 +79,16 @@
         <span class="visually-hidden">Show routes</span>
       </button>
       <h1 class="brand__name">late again</h1>
-      <p class="brand__line">Every Metro Transit bus and train, live.</p>
+      <p class="brand__line" id="brand-line" th:text="${agencies[0].tagline}">Every Metro Transit bus and train, live.</p>
+      <!-- One option per agency in application.yaml. map.js moves the map and reloads everything when it changes. -->
+      <fieldset class="seg seg--city" id="city-switch">
+        <legend class="visually-hidden">City</legend>
+        <label th:each="a, i : ${agencies}">
+          <input type="radio" name="city" th:value="${a.id}" th:checked="${i.first}"
+                 th:attr="data-name=${a.name},data-operator=${a.operator},data-tagline=${a.tagline},data-lat=${a.latitude},data-lon=${a.longitude},data-zoom=${a.zoom}">
+          <span th:text="${a.name}">Twin Cities</span>
+        </label>
+      </fieldset>
     </header>
 
     <div class="panel__body" id="panel-body">
@@ -158,7 +167,7 @@
             <strong>A few minutes behind is normal.</strong>
             Rush hour, weather and roadworks slow every route. On time means up to 1 minute early or 5 minutes late.
             "Usually runs" is the middle value of all checks, so one very late trip does not skew it.
-            <span class="rank-note__credit">Data from Metro Transit. Unofficial, not affiliated with Metro Transit.</span>
+            <span class="rank-note__credit" id="rank-credit">Data from Metro Transit. Unofficial, not affiliated with Metro Transit.</span>
           </p>
         </div>
       </div>

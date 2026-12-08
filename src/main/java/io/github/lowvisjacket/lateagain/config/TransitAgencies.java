@@ -31,6 +31,7 @@ public record TransitAgencies(List<Agency> agencies) {
      *                            agencies' "route 2" never collide. Empty for Metro, whose ids predate this.
      * @param nextripRoutes       true for Metro: routes and directions come from the NexTrip API.
      *                            Otherwise they are read from the static GTFS (routes.txt, trips.txt).
+     * @param alertsUrl           service alerts feed. Kept for when alerts are shown; not polled yet, for any agency.
      * @param latitude            where the map centres when this agency is picked
      * @param longitude           ditto
      * @param zoom                ditto

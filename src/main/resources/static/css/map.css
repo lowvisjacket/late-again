@@ -1034,6 +1034,9 @@ button, input { font: inherit; color: inherit; }
   cursor: pointer;
 }
 
+/* The city switch: one column per agency, however many there are. */
+.seg--city { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+
 .seg label:has(input:checked) {
   color: var(--ink);
   background: var(--glass-solid);

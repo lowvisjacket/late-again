@@ -7,12 +7,42 @@ import { initVehicles } from './vehicles.js';
 import { initStops } from './stops.js';
 import { initLeaderboard } from './leaderboard.js';
 import { initHeatmap } from './heatmap.js';
+import { setAgency, currentAgency } from './util.js';
 
-const MINNEAPOLIS = [44.9778, -93.265];
 const FAR_ZOOM = 13; // below this, vehicle markers shrink to dots
+const CITY_KEY = 'late-again:city'; // remembers the last city picked
 
 const $ = (id) => document.getElementById(id);
 const mapEl = $('map');
+
+// ----- city -----
+// The server writes one radio per agency into the page (see map.html), with where the map should go.
+
+const cityInputs = [...$('city-switch').querySelectorAll('input[name="city"]')];
+const agencyOf = (input) => ({
+  id: input.value,
+  name: input.dataset.name,
+  operator: input.dataset.operator,
+  tagline: input.dataset.tagline,
+  center: [Number(input.dataset.lat), Number(input.dataset.lon)],
+  zoom: Number(input.dataset.zoom),
+});
+
+let savedCity = null;
+try { savedCity = localStorage.getItem(CITY_KEY); } catch { /* storage blocked: start on the default */ }
+const startInput = cityInputs.find((input) => input.value === savedCity) ?? cityInputs[0];
+startInput.checked = true;
+setAgency(agencyOf(startInput));
+showCityText();
+
+/** Every place the page names the operator. */
+function showCityText() {
+  const { operator, tagline } = currentAgency();
+  document.title = `late again: ${operator} live map`;
+  mapEl.setAttribute('aria-label', `Live map of ${operator} vehicles`);
+  $('brand-line').textContent = tagline;
+  $('rank-credit').textContent = `Data from ${operator}. Unofficial, not affiliated with ${operator}.`;
+}
 
 // preferCanvas draws lines and stop circles on one <canvas> instead of thousands of SVG nodes.
 // `tolerance` widens the clickable area around thin lines and small stops, for fingers and shaky mice.
@@ -20,7 +50,7 @@ const map = L.map(mapEl, {
   preferCanvas: true,
   renderer: L.canvas({ tolerance: 8 }),
   zoomControl: false,
-}).setView(MINNEAPOLIS, 12);
+}).setView(currentAgency().center, currentAgency().zoom);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
@@ -120,7 +150,7 @@ initTabs($('panel-tabs'), (viewId) => {
   if (viewId === 'rank-view') leaderboard.show();
 });
 
-initHeatmap({
+const heatmap = initHeatmap({
   map,
   els: {
     toggle: $('heat-toggle'),
@@ -136,3 +166,24 @@ initHeatmap({
 
 initStops(map);
 routes.load().then(() => vehicles.routesLoaded());
+
+// Picking another city flies the map there and reloads everything for it.
+// Stops need nothing: they follow the map view by themselves.
+$('city-switch').addEventListener('change', (e) => {
+  const next = agencyOf(e.target);
+  if (next.id === currentAgency().id) return;
+  setAgency(next);
+  try { localStorage.setItem(CITY_KEY, next.id); } catch { /* private window: just not remembered */ }
+  showCityText();
+
+  // A long animated flight is a lot of motion; jump straight there for people who asked for less.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) map.setView(next.center, next.zoom);
+  else map.flyTo(next.center, next.zoom, { duration: 1.2 });
+  vehicles.reload();
+  leaderboard.reset();
+  heatmap.reload();
+  routes.reload().then(() => {
+    vehicles.routesLoaded();
+    if (!$('rank-view').hidden) leaderboard.show(); // the rankings name routes, so they wait for the route list
+  });
+});

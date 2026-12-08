@@ -64,4 +64,15 @@ class RouteDelaySummaryTest extends RepositoryTestBase {
     void returnsNothingWhenThereAreNoSamples() {
         assertThat(delays.summariseSince(SINCE, "metro")).isEmpty();
     }
+
+    @Test
+    void summarisesOneAgencyAtATime() {
+        sample("10", 0, WEDNESDAY_MORNING);   // Metro, the column default
+        delays.save(RouteDelay.builder().routeId("rpt:10").tripId("t").delaySeconds(0)
+                .sampledAt(WEDNESDAY_MORNING).feed("rpt").build());
+        delays.flush();
+
+        assertThat(delays.summariseSince(SINCE, "metro")).extracting(RouteDelaySummary::getRouteId).containsOnly("10");
+        assertThat(delays.summariseSince(SINCE, "rpt")).extracting(RouteDelaySummary::getRouteId).containsOnly("rpt:10");
+    }
 }

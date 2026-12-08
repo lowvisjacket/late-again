@@ -99,4 +99,18 @@ class MapQueriesTest extends RepositoryTestBase {
         assertThat(stops.findByLatitudeBetweenAndLongitudeBetween(44.9, 45.0, -93.3, -93.2))
                 .extracting(Stop::getStopId).containsExactly("1");
     }
+
+    @Test
+    void latestPerVehicleCanFilterByAgency() {
+        location(vehicle("A"), null, 100, 44.0);   // Metro, the column default
+        em.persist(Location.builder().vehicle(vehicle("rpt:307")).locationTime(100L)
+                .latitude(44.02).longitude(-92.47).feed("rpt").build());
+        flushAndClear();
+
+        assertThat(locations.findLatestPerVehicle(0, "metro", null)).extracting(VehiclePositionView::getVehicleId)
+                .containsExactly("A");
+        assertThat(locations.findLatestPerVehicle(0, "rpt", null)).extracting(VehiclePositionView::getVehicleId)
+                .containsExactly("rpt:307");
+        assertThat(locations.findLatestPerVehicle(0, null, null)).hasSize(2);
+    }
 }

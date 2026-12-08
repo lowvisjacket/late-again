@@ -77,4 +77,31 @@ class ShapeStoreServiceTest extends RepositoryTestBase {
         assertThat(points.count()).isEqualTo(100_000);
         assertThat(millis).as("100k rows should take seconds, not minutes").isLessThan(30_000);
     }
+
+    @Test
+    void replacingOneAgencysShapesLeavesTheOtherAgencysAlone() {
+        em.persist(Route.builder().id("5").agencyId(0).routeLabel("5").build());
+        em.persist(Route.builder().id("rpt:5").routeLabel("5").feed("rpt").build());
+        flushAndClear();
+        store.replaceAll("metro", List.of(point("m", 1, null)), List.of(link("5", "m", null)));
+        store.replaceAll("rpt", List.of(point("rpt:old", 1, null)), List.of(link("rpt:5", "rpt:old", null)));
+        flushAndClear();
+
+        store.replaceAll("rpt", List.of(point("rpt:new", 1, null)), List.of(link("rpt:5", "rpt:new", null)));
+        flushAndClear();
+
+        assertThat(points.findAll()).extracting(p -> p.getId().getShapeId()).containsExactlyInAnyOrder("m", "rpt:new");
+        assertThat(links.findAll()).extracting(l -> l.getId().getShapeId()).containsExactlyInAnyOrder("m", "rpt:new");
+    }
+
+    @Test
+    void linksOnlyToRoutesOfTheSameAgency() {
+        em.persist(Route.builder().id("rpt:5").routeLabel("5").feed("rpt").build());
+        flushAndClear();
+
+        store.replaceAll("metro", List.of(point("s1", 1, null)), List.of(link("rpt:5", "s1", null)));
+        flushAndClear();
+
+        assertThat(links.findAll()).isEmpty();
+    }
 }

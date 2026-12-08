@@ -80,7 +80,7 @@ class HotspotDetectorTest {
     @Test
     void stalledAtAStopIsNormalDwell() {
         when(stops.findByLatitudeBetweenAndLongitudeBetween(anyDouble(), anyDouble(), anyDouble(), anyDouble()))
-                .thenReturn(List.of(Stop.builder().stopId(1L).latitude(44.90001).longitude(-93.2).build()));
+                .thenReturn(List.of(Stop.builder().stopId("1").latitude(44.90001).longitude(-93.2).build()));
         run(bus("a", 44.9, -93.2, 1000));
         assertThat(only(run(bus("a", 44.9, -93.2, 1100)), HotspotKind.STALL)).isEmpty();
     }

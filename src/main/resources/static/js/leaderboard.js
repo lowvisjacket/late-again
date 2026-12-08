@@ -1,7 +1,7 @@
 // The "On-time rankings" tab: every route ranked by how often it ran on time.
 // The server sends finished sums (see /api/v1/routes/stats/leaderboard); this file only filters, sorts and draws.
 import { initPick } from './pick.js';
-import { el, getJson, routeColor, formatDelay, badgeText, routeName } from './util.js';
+import { el, getJson, routeColor, formatDelay, badgeText, routeName, forAgency } from './util.js';
 
 const MIN_SAMPLES = 20;      // fewer checks than this is too little to rank a route fairly
 const STALE_AFTER = 60_000;  // reload when the tab is opened and the numbers are older than a minute
@@ -12,7 +12,7 @@ const DAYS = { all: null, weekdays: false, weekends: true }; // matches the serv
 export function initLeaderboard({ els, labelFor, onPick, onMenuOpen }) {
   let rows = [];        // everything the server sent
   let loadedAt = 0;
-  let loading = false;
+  let loading = null;   // the agency being loaded, or null
   const sort = { by: 'onTime', dir: 'desc' };
 
   const period = initPick(els.period, { onChange: render, onOpen: onMenuOpen });
@@ -28,19 +28,23 @@ export function initLeaderboard({ els, labelFor, onPick, onMenuOpen }) {
   }
 
   async function load() {
-    if (loading) return;
-    loading = true;
+    const url = forAgency('/api/v1/routes/stats/leaderboard');
+    if (loading === url) return;
+    loading = url;
     if (rows.length === 0) showMessage('Loading rankings…');
     try {
-      rows = await getJson('/api/v1/routes/stats/leaderboard');
+      const answer = await getJson(url);
+      if (loading !== url) return; // the city changed while this was loading
+      rows = answer;
       loadedAt = Date.now();
       render();
     } catch (err) {
+      if (loading !== url) return;
       console.warn('Could not load the rankings', err);
       // Old numbers are better than none: only replace the list when there is nothing to show.
       if (rows.length === 0) showMessage("Couldn't load the rankings. Check your connection and try again.", true);
     } finally {
-      loading = false;
+      if (loading === url) loading = null;
     }
   }
 
@@ -128,6 +132,15 @@ export function initLeaderboard({ els, labelFor, onPick, onMenuOpen }) {
   }
 
   return {
+    /** Another city was picked: forget the old numbers. They load again when the tab is next shown. */
+    reset() {
+      rows = [];
+      loadedAt = 0;
+      loading = null;
+      els.list.replaceChildren();
+      els.cols.hidden = true;
+      els.thin.hidden = true;
+    },
     /** Called every time the tab is opened. */
     show() {
       if (Date.now() - loadedAt > STALE_AFTER) load();

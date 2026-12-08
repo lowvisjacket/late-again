@@ -1,5 +1,6 @@
 package io.github.lowvisjacket.lateagain.data.endpoints;
 
+import io.github.lowvisjacket.lateagain.config.TransitAgencies;
 import io.github.lowvisjacket.lateagain.logic.service.HotspotKind;
 import io.github.lowvisjacket.lateagain.logic.service.HotspotService;
 import org.springframework.http.CacheControl;
@@ -21,26 +22,31 @@ import java.util.Locale;
 public class HeatmapController {
 
     private final HotspotService hotspotService;
+    private final TransitAgencies agencies;
 
-    public HeatmapController(HotspotService hotspotService) {
+    public HeatmapController(HotspotService hotspotService, TransitAgencies agencies) {
         this.hotspotService = hotspotService;
+        this.agencies = agencies;
     }
 
     /**
-     * GET /api/v1/heatmap?kind=stall|bunch&days=7 : [[lat, lon, weight], ...], the shape Leaflet.heat takes.
+     * GET /api/v1/heatmap?agency=&kind=stall|bunch&days=7 : [[lat, lon, weight], ...], the shape Leaflet.heat takes,
+     * for the agency's area only.
      * stall weight = seconds vehicles sat still away from a stop; bunch weight = times two buses ran together.
      * days is 1 to 30 (default 7). Cached for a minute.
      */
     @GetMapping("/heatmap")
     public ResponseEntity<List<double[]>> heatmap(@RequestParam String kind,
-                                                  @RequestParam(defaultValue = "7") int days) {
+                                                  @RequestParam(defaultValue = "7") int days,
+                                                  @RequestParam(required = false) String agency) {
+        String feed = agencies.get(agency).id();
         HotspotKind k;
         try {
             k = HotspotKind.valueOf(kind.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "kind must be stall or bunch");
         }
-        List<double[]> points = hotspotService.heatmap(k, days).stream()
+        List<double[]> points = hotspotService.heatmap(feed, k, days).stream()
                 .map(c -> new double[]{c.latitude(), c.longitude(), c.weight()})
                 .toList();
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(1))).body(points);

@@ -9,3 +9,32 @@ spring:
       ddl-auto: validate
       jdbc:
         batch_size: 100
+# The agencies the map can switch between. The first one is the default.
+late-again:
+  agencies:
+    - id: metro
+      name: Twin Cities
+      operator: Metro Transit
+      tagline: Every Metro Transit bus and train, live.
+      id-prefix: ""
+      nextrip-routes: true
+      static-gtfs-url: https://svc.metrotransit.org/mtgtfs/gtfs.zip
+      vehicle-positions-url: https://svc.metrotransit.org/mtgtfs/vehiclepositions.pb
+      trip-updates-url: https://svc.metrotransit.org/mtgtfs/tripupdates.pb
+      alerts-url: https://svc.metrotransit.org/mtgtfs/alerts.pb
+      latitude: 44.9778
+      longitude: -93.265
+      zoom: 12
+    - id: rpt
+      name: Rochester
+      operator: Rochester Public Transit
+      tagline: Every Rochester Public Transit bus, live.
+      id-prefix: "rpt:"
+      nextrip-routes: false
+      static-gtfs-url: https://gtfs.rpt.cadavl.com/RPT/GTFS/GTFS_RPT.zip
+      vehicle-positions-url: https://gtfsrt.rpt.cadavl.com/ProfilGtfsRt2_0RSProducer-RPT/VehiclePosition.pb
+      trip-updates-url: https://gtfsrt.rpt.cadavl.com/ProfilGtfsRt2_0RSProducer-RPT/TripUpdate.pb
+      alerts-url: https://gtfsrt.rpt.cadavl.com/ProfilGtfsRt2_0RSProducer-RPT/Alert.pb
+      latitude: 44.0225
+      longitude: -92.4699
+      zoom: 13

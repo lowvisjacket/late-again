@@ -24,7 +24,7 @@ public class HotspotService {
 
     private record Cached(Instant at, List<HotspotStore.Cell> cells) {}
 
-    /** One entry per kind and day count, so at most 2 x {@value #MAX_DAYS} entries. */
+    /** One entry per agency, kind and day count, so at most agencies x 2 x {@value #MAX_DAYS} entries. */
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
     private final LocationRepository locationRepository;
@@ -43,7 +43,7 @@ public class HotspotService {
         try {
             Instant now = Instant.now();
             List<VehiclePositionView> live =
-                    locationRepository.findLatestPerVehicle(now.getEpochSecond() - LIVE_SECONDS, null);
+                    locationRepository.findLatestPerVehicle(now.getEpochSecond() - LIVE_SECONDS, null, null);
             store.add(detector.detect(live), now);
         } catch (Exception ex) {
             log.warn("Hotspot sampling failed", ex);
@@ -52,16 +52,17 @@ public class HotspotService {
 
     /**
      * Heatmap cells for one kind over the last {@code days} days (1 to {@value #MAX_DAYS}).
-     * The database is asked at most once a minute per kind and day count, however many requests arrive.
+     * Only cells in that agency's area. The database is asked at most once a minute per agency, kind and day count,
+     * however many requests arrive.
      */
-    public List<HotspotStore.Cell> heatmap(HotspotKind kind, int days) {
+    public List<HotspotStore.Cell> heatmap(String feed, HotspotKind kind, int days) {
         int d = Math.max(1, Math.min(days, MAX_DAYS));
         Instant now = Instant.now();
         // compute() lets one caller run the query while the others for the same key wait for its answer
-        return cache.compute(kind + ":" + d, (key, old) ->
+        return cache.compute(feed + ":" + kind + ":" + d, (key, old) ->
                 old != null && old.at().plus(CACHE_FOR).isAfter(now)
                         ? old
-                        : new Cached(now, store.sum(kind, now.minus(Duration.ofDays(d))))).cells();
+                        : new Cached(now, store.sum(kind, now.minus(Duration.ofDays(d)), feed))).cells();
     }
 
     /** Drops hotspot hours older than the longest window the API serves. */

@@ -26,9 +26,14 @@ public class Route {
     @Id
     private String id;
 
-    /** Id of the agency that runs the route. Required (no foreign key in the schema). */
-    @Column(name = "agency_id", nullable = false)
+    /** Metro's NexTrip agency number. Null for agencies whose routes come from static GTFS. */
+    @Column(name = "agency_id")
     private Integer agencyId;
+
+    /** Which agency's feed this came from ({@code late-again.agencies[].id}). Defaults to Metro, like the column. */
+    @Builder.Default
+    @Column(nullable = false)
+    private String feed = "metro";
 
     /** Human-readable route label. Required. */
     @Column(name = "route_label", nullable = false)

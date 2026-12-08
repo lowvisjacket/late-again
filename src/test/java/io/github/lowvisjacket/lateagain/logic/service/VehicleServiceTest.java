@@ -11,6 +11,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -34,10 +35,10 @@ class VehicleServiceTest {
     void attachesTheDelayOfEachVehiclesTrip() {
         // build the views first: creating a mock inside thenReturn(...) confuses Mockito's stubbing
         List<VehiclePositionView> views = List.of(view("A", "t1"), view("B", "t2"), view("C", "t3"), view("D", null));
-        when(locations.findLatestPerVehicle(anyLong(), isNull())).thenReturn(views);
-        delays.replaceAll(Map.of("t1", 180, "t2", -60, "t3", 0));
+        when(locations.findLatestPerVehicle(anyLong(), eq("metro"), isNull())).thenReturn(views);
+        delays.replaceAll("metro", Map.of("t1", 180, "t2", -60, "t3", 0));
 
-        List<VehicleDto> result = service.getLive(null);
+        List<VehicleDto> result = service.getLive("metro", null);
 
         assertThat(result).extracting(VehicleDto::vehicleId).containsExactly("A", "B", "C", "D");
         assertThat(result).extracting(VehicleDto::delaySeconds).containsExactly(180, -60, 0, null);
@@ -46,8 +47,8 @@ class VehicleServiceTest {
     @Test
     void vehicleWithNoTripEstimateHasNullDelayNotZero() {
         List<VehiclePositionView> views = List.of(view("A", "unknownTrip"));
-        when(locations.findLatestPerVehicle(anyLong(), isNull())).thenReturn(views);
+        when(locations.findLatestPerVehicle(anyLong(), eq("metro"), isNull())).thenReturn(views);
 
-        assertThat(service.getLive(null)).singleElement().extracting(VehicleDto::delaySeconds).isNull();
+        assertThat(service.getLive("metro", null)).singleElement().extracting(VehicleDto::delaySeconds).isNull();
     }
 }

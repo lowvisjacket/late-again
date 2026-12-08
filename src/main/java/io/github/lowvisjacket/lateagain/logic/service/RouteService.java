@@ -28,9 +28,9 @@ public class RouteService {
         this.shapePointRepository = shapePointRepository;
     }
 
-    /** Every route as {id, label}, sorted by label. */
-    public List<RouteDto> getRoutes() {
-        return routeRepository.findAll().stream()
+    /** Every route of one agency as {id, label}, sorted by label. */
+    public List<RouteDto> getRoutes(String feed) {
+        return routeRepository.findByFeed(feed).stream()
                 .map(RouteDto::from)
                 .sorted(Comparator.comparing(RouteDto::label))
                 .toList();

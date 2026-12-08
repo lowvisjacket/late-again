@@ -1,5 +1,6 @@
 package io.github.lowvisjacket.lateagain.data.repository;
 
+import io.github.lowvisjacket.lateagain.data.entity.Stop;
 import io.github.lowvisjacket.lateagain.logic.service.HotspotDetector.Hit;
 import io.github.lowvisjacket.lateagain.logic.service.HotspotKind;
 import io.github.lowvisjacket.lateagain.logic.service.HotspotStore;
@@ -58,5 +59,20 @@ class HotspotStoreTest extends RepositoryTestBase {
     void emptyHitsDoNothing() {
         store.add(List.of(), NOW);
         assertThat(store.sum(HotspotKind.STALL, NOW.minusSeconds(86400))).isEmpty();
+    }
+
+    @Test
+    void sumForAnAgencyKeepsToTheAreaAroundItsStops() {
+        em.persist(Stop.builder().stopId("1").latitude(44.97).longitude(-93.26).build());                  // Minneapolis
+        em.persist(Stop.builder().stopId("rpt:1").latitude(44.02).longitude(-92.47).feed("rpt").build());  // Rochester
+        flushAndClear();
+        store.add(List.of(new Hit(HotspotKind.STALL, 44.97, -93.26, 5),
+                new Hit(HotspotKind.STALL, 44.03, -92.46, 7)), NOW);   // near each city's stop
+
+        assertThat(store.sum(HotspotKind.STALL, NOW.minusSeconds(3600), "metro"))
+                .extracting(c -> c.weight()).containsExactly(5.0);
+        assertThat(store.sum(HotspotKind.STALL, NOW.minusSeconds(3600), "rpt"))
+                .extracting(c -> c.weight()).containsExactly(7.0);
+        assertThat(store.sum(HotspotKind.STALL, NOW.minusSeconds(3600), "nowhere")).isEmpty();   // no stops, no area
     }
 }

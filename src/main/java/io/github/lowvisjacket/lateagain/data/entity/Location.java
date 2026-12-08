@@ -58,12 +58,10 @@ public class Location {
     /** Terminal (branch) letter or name. */
     private String terminal;
 
-    /** Latitude in degrees, -90 to 90. Required. */
-    @Column(nullable = false)
+    /** Latitude in degrees, -90 to 90. Null when the vehicle's position is unknown (the feed sent 0,0). */
     private Double latitude;
 
-    /** Longitude in degrees, -180 to 180. Required. */
-    @Column(nullable = false)
+    /** Longitude in degrees, -180 to 180. Null when the vehicle's position is unknown (the feed sent 0,0). */
     private Double longitude;
 
     /** Heading in degrees, 0 (inclusive) to 360 (exclusive). */
@@ -74,6 +72,11 @@ public class Location {
 
     /** Speed, 0 or more. */
     private Float speed;
+
+    /** Which agency's feed this came from ({@code late-again.agencies[].id}). Defaults to Metro, like the column. */
+    @Builder.Default
+    @Column(nullable = false)
+    private String feed = "metro";
 
     /** When the row was inserted. Set by Hibernate, never updated. */
     @CreationTimestamp

@@ -51,6 +51,11 @@ public class RouteDelay {
     @Column(name = "sampled_at", nullable = false)
     private Instant sampledAt;
 
+    /** Which agency's feed this came from ({@code late-again.agencies[].id}). Defaults to Metro, like the column. */
+    @Builder.Default
+    @Column(nullable = false)
+    private String feed = "metro";
+
     @PrePersist
     void defaultSampledAt() {
         if (sampledAt == null) sampledAt = Instant.now();

@@ -22,7 +22,7 @@ public class Stop {
     /** Stop id from the feed. Assigned, not generated. */
     @Id
     @Column(name = "stop_id")
-    private Long stopId;
+    private String stopId;
 
     /** Latitude in degrees, -90 to 90. Required. */
     @Column(nullable = false)
@@ -34,6 +34,11 @@ public class Stop {
 
     /** Optional stop name or description. */
     private String description;
+
+    /** Which agency's feed this came from ({@code late-again.agencies[].id}). Defaults to Metro, like the column. */
+    @Builder.Default
+    @Column(nullable = false)
+    private String feed = "metro";
 
     @Override
     public boolean equals(Object o) {

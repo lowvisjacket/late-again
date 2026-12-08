@@ -1,7 +1,7 @@
 # late again
 
 [![CI](https://github.com/lowvisjacket/late-again/actions/workflows/CI.yaml/badge.svg)](https://github.com/lowvisjacket/late-again/actions/workflows/CI.yaml)
-[![Release](https://img.shields.io/github/v/release/lowvisjacket/late-again)](https://github.com/lowvisjacket/late-again/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/lowvisjacket/late-again/releases/latest)
 [![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white)](https://openjdk.org/projects/jdk/21/)
 [![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 

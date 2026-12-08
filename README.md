@@ -7,15 +7,24 @@ A live map of every bus and train in two Minnesota cities:
 
 See where your ride is right now, and whether it is running late.
 
-![A Route 3 vehicle selected: its route is highlighted, vehicles carry delay tags such as +3, and the popup shows speed, schedule status and how many vehicles are live](docs/screenshots/route.png)
-
 ![Rochester in dark mode: routes 25, 26 and 203 ticked and drawn across the city, and a Route 203 popup heading to Downtown Transit Center B at 18 mph, on time](docs/screenshots/rochester.png)
+<p align="center"><em>Rochester: three routes ticked, and the details of a Route 203 bus</em></p>
 
-<p>
-  <img src="docs/screenshots/phone.jpg" alt="The Twin Cities map on a phone, with the route picker as a bottom sheet" width="32%">
-  <img src="docs/screenshots/phone-rochester.png" alt="Rochester on a phone in dark mode: routes 25, 26 and 550 drawn with delay tags such as +6, and the city switch in the bottom sheet" width="32%">
-  <img src="docs/screenshots/phone-rochester-routes.png" alt="The Rochester route list on a phone: routes 21 to 120 with their colour badges and how many vehicles are live on each" width="32%">
-</p>
+![A Route 3 vehicle selected: its route is highlighted, vehicles carry delay tags such as +3, and the popup shows speed, schedule status and how many vehicles are live](docs/screenshots/route.png)
+<p align="center"><em>Twin Cities: a Route 3 bus and its whole route</em></p>
+
+<table align="center">
+  <tr>
+    <td><img src="docs/screenshots/phone.jpg" alt="The Twin Cities map on a phone, with the route picker as a bottom sheet" width="250"></td>
+    <td><img src="docs/screenshots/phone-rochester.png" alt="Rochester on a phone in dark mode: routes 25, 26 and 550 drawn with delay tags such as +6, and the city switch in the bottom sheet" width="250"></td>
+    <td><img src="docs/screenshots/phone-rochester-routes.png" alt="The Rochester route list on a phone: routes 21 to 120 with their colour badges and how many vehicles are live on each" width="250"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Twin Cities on a phone</em></td>
+    <td align="center"><em>Rochester map</em></td>
+    <td align="center"><em>Rochester route list</em></td>
+  </tr>
+</table>
 
 ## What it does
 

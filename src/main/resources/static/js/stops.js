@@ -1,6 +1,6 @@
 // Stops: only drawn when zoomed in, and only for the part of the map on screen.
 /* global L */
-import { el, debounce, getJson } from './util.js';
+import { el, debounce, getJson, shownId } from './util.js';
 
 const MIN_ZOOM = 15; // below this there are far too many stops to be useful
 const STYLE = { radius: 5, color: '#15172a', weight: 1.5, fillColor: '#ffffff', fillOpacity: 1 };
@@ -42,7 +42,7 @@ export function initStops(map) {
         if (stop.latitude == null || stop.longitude == null) continue;
         // The tooltip gets an element, not a string: Leaflet would treat a string as HTML.
         L.circleMarker([stop.latitude, stop.longitude], STYLE)
-          .bindTooltip(() => el('span', '', stop.name ?? `Stop ${stop.id}`), { direction: 'top', offset: [0, -6] })
+          .bindTooltip(() => el('span', '', stop.name ?? `Stop ${shownId(stop.id)}`), { direction: 'top', offset: [0, -6] })
           .addTo(layer);
       }
     } catch (err) {

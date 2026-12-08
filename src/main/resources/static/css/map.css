@@ -1034,8 +1034,13 @@ button, input { font: inherit; color: inherit; }
   cursor: pointer;
 }
 
-/* The city switch: one column per agency, however many there are. */
-.seg--city { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+/* The city switch: one column per agency, however many there are. The header is indented on the left to make
+   room for the panel button, so the switch reaches back out to line up with the tabs below it. */
+.seg--city {
+  grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr;
+  margin-left: calc(var(--s4) - 68px);
+  margin-right: calc(var(--s4) - 20px);
+}
 
 .seg label:has(input:checked) {
   color: var(--ink);
@@ -1104,6 +1109,7 @@ button, input { font: inherit; color: inherit; }
     user-select: none;
     cursor: grab;
   }
+  .seg--city { margin-left: calc(var(--s4) - 20px); } /* no panel button beside the title here */
 
   .panel__resize { display: none; } /* the sheet is resized by dragging it up and down instead */
 

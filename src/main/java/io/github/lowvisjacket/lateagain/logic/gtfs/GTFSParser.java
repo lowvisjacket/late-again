@@ -16,6 +16,9 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,6 +30,9 @@ public class GTFSParser {
 
     /** Delay history is sampled at most this often (seconds of feed time). Keeps route_delay from growing too fast. */
     static final long SAMPLE_INTERVAL_SECONDS = 60;
+
+    /** A worked-out delay bigger than this means we matched the wrong day or trip, so it is not used. */
+    static final int MAX_WORKED_OUT_DELAY_SECONDS = 3 * 3600;
 
     private final VehicleRepository vehicleRepository;
     private final LocationRepository locationRepository;
@@ -142,10 +148,10 @@ public class GTFSParser {
             TripUpdate update = entity.getTripUpdate();
             TripDescriptor trip = update.getTrip();
             if (!trip.hasTripId()) continue;
-            NextStopDelay next = nextStopDelay(update);
+            String tripId = agency.prefixed(trip.getTripId());
+            NextStopDelay next = nextStopDelay(update, agency, tripId);
             if (next == null) continue;
 
-            String tripId = agency.prefixed(trip.getTripId());
             delays.put(tripId, next.seconds());
 
             // history rows need a route to group by, so trips without one are not sampled
@@ -187,10 +193,13 @@ public class GTFSParser {
     /**
      * Delay at the trip's next stop (positive = late, negative = early), or null if there is no estimate.
      * Looks at the first stop update that actually has data: NO_DATA and SKIPPED ones are passed over. Uses the
-     * departure delay, else the arrival delay. If that first real stop carries no delay value, the answer is
-     * "no estimate" rather than guessing from a later stop.
+     * departure, else the arrival. If that first real stop has no estimate, the answer is "no estimate" rather than
+     * guessing from a later stop.
+     * <p>
+     * Most feeds (Metro's) state the delay. Some (Rochester's) only give the predicted clock time; then the delay is
+     * that time minus the timetabled one, if we keep a timetable for the agency.
      */
-    private static NextStopDelay nextStopDelay(TripUpdate update) {
+    private NextStopDelay nextStopDelay(TripUpdate update, Agency agency, String tripId) {
         for (TripUpdate.StopTimeUpdate stop : update.getStopTimeUpdateList()) {
             TripUpdate.StopTimeUpdate.ScheduleRelationship relationship = stop.getScheduleRelationship();
             if (relationship == TripUpdate.StopTimeUpdate.ScheduleRelationship.NO_DATA
@@ -202,9 +211,64 @@ public class GTFSParser {
             if (stop.hasArrival() && stop.getArrival().hasDelay()) {
                 return new NextStopDelay(stop.getArrival().getDelay(), stop.getStopId());
             }
-            return null;
+            Integer worked = workedOutDelay(stop, update.getTrip(), agency, tripId);
+            return worked == null ? null : new NextStopDelay(worked, stop.getStopId());
         }
         return null;
+    }
+
+    private static final DateTimeFormatter START_DATE = DateTimeFormatter.BASIC_ISO_DATE;   // 20261207
+
+    /**
+     * Predicted time minus timetabled time at one stop, or null when either is missing. Departure is compared with
+     * departure, else arrival with arrival.
+     * <p>
+     * Timetable times count from the start of a service day, so we need to know which day. The trip's start_date
+     * says so when the feed sends it. Otherwise it is the day the prediction falls on, or the day before (a trip
+     * that started before midnight): whichever gives the smaller delay.
+     */
+    private Integer workedOutDelay(TripUpdate.StopTimeUpdate stop, TripDescriptor trip, Agency agency, String tripId) {
+        ZoneId zone = tripIndex.zone(agency.id());
+        if (zone == null) return null;
+        TripIndex.ScheduledStop scheduled = tripIndex.scheduledStop(agency.id(), tripId,
+                stop.hasStopSequence() ? Integer.valueOf(stop.getStopSequence()) : null,
+                agency.prefixed(stop.getStopId()));
+        if (scheduled == null) return null;
+
+        long predicted;
+        Integer timetabled;
+        if (stop.hasDeparture() && stop.getDeparture().hasTime() && scheduled.departure() != null) {
+            predicted = stop.getDeparture().getTime();
+            timetabled = scheduled.departure();
+        } else if (stop.hasArrival() && stop.getArrival().hasTime() && scheduled.arrival() != null) {
+            predicted = stop.getArrival().getTime();
+            timetabled = scheduled.arrival();
+        } else {
+            return null;
+        }
+
+        List<LocalDate> days = new ArrayList<>();
+        if (trip.hasStartDate()) {
+            try {
+                days.add(LocalDate.parse(trip.getStartDate(), START_DATE));
+            } catch (RuntimeException ignored) {
+                // a malformed date: fall back to guessing the day, below
+            }
+        }
+        if (days.isEmpty()) {
+            LocalDate predictedDay = Instant.ofEpochSecond(predicted).atZone(zone).toLocalDate();
+            days.add(predictedDay);
+            days.add(predictedDay.minusDays(1));
+        }
+
+        Long best = null;
+        for (LocalDate day : days) {
+            // GTFS times count from noon minus 12 hours, which is midnight except on the days the clocks change
+            long dayStart = day.atTime(12, 0).atZone(zone).minusHours(12).toEpochSecond();
+            long delay = predicted - (dayStart + timetabled);
+            if (best == null || Math.abs(delay) < Math.abs(best)) best = delay;
+        }
+        return Math.abs(best) > MAX_WORKED_OUT_DELAY_SECONDS ? null : (int) (long) best;
     }
 
     /** Inserts the vehicle if we haven't seen it before. Returns its (prefixed) id, or null if the feed gave none. */

@@ -1,6 +1,6 @@
 // The route picker: list, search, checkboxes, and the lines drawn for checked routes.
 /* global L */
-import { el, getJson, routeColor, badgeText, routeName, byLabel, formatAge, formatSpeed, formatDelay, forAgency } from './util.js';
+import { el, getJson, routeColor, badgeText, routeName, byLabel, formatAge, formatSpeed, formatDelay, forAgency, shownId } from './util.js';
 
 const LIST = new Intl.ListFormat('en', { type: 'conjunction' }); // "a, b and c"
 const MAX_LISTED = 8; // vehicles listed in the route details
@@ -417,7 +417,7 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
     hidePreview,
     /** The label to show for a route id, falling back to the id itself. */
     labelFor(id) {
-      return rows.get(id)?.route.label ?? id;
+      return rows.get(id)?.route.label ?? shownId(id);
     },
     /** Called by the vehicle layer with Map<routeId, { count, directions }> after every update. */
     setLive(summary) {

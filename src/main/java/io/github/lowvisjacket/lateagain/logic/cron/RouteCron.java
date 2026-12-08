@@ -19,6 +19,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.time.DateTimeException;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -29,6 +31,8 @@ import java.util.stream.Collectors;
  * <p>
  * Metro's routes and direction names come from its NexTrip API. Other agencies have no such API, so their
  * routes come from routes.txt and their direction names are made from where the trips end ("To Downtown").
+ * Their realtime feeds also leave out how late each trip is, so their timetables (stop_times.txt) are kept
+ * in {@link TripIndex} for the parser to work it out.
  */
 @Slf4j
 @Service
@@ -86,7 +90,8 @@ public class RouteCron {
                 "trips.txt", feed::trip));
         if (!agency.nextripRoutes()) {
             handlers.put("routes.txt", feed::route);
-            handlers.put("stop_times.txt", feed::stopTime);   // only to name directions, so only when NexTrip can't
+            handlers.put("stop_times.txt", feed::stopTime);   // direction names and timetables: only when NexTrip can't
+            handlers.put("agency.txt", feed::agency);
         }
         GTFSZipReader.read(feedClient.getStaticGtfs(agency.staticGtfsUrl()), handlers);
 
@@ -96,9 +101,11 @@ public class RouteCron {
         }
         stopRepository.saveAll(feed.stops);
         shapeStoreService.replaceAll(agency.id(), feed.shapePoints, feed.links);
-        tripIndex.replace(agency.id(), feed.trips);
-        log.info("Loaded {}: {} routes, {} stops, {} trips", agency.id(),
-                feed.routes.isEmpty() ? "NexTrip" : feed.routes.size(), feed.stops.size(), feed.trips.size());
+        if (agency.nextripRoutes()) tripIndex.replace(agency.id(), feed.trips);   // Metro's feed states its delays
+        else tripIndex.replace(agency.id(), feed.trips, feed.stopTimes, feed.zone);
+        log.info("Loaded {}: {} routes, {} stops, {} trips, {} timetables", agency.id(),
+                feed.routes.isEmpty() ? "NexTrip" : feed.routes.size(), feed.stops.size(), feed.trips.size(),
+                feed.stopTimes.size());
 
         vehicleCron.start(agency.id());
         vehicleCron.poll(agency);
@@ -116,6 +123,10 @@ public class RouteCron {
         final Map<String, String> stopNames = new HashMap<>();
         /** trip id -> its last stop so far, as {stop_sequence, stop_id} */
         final Map<String, Object[]> lastStopOfTrip = new HashMap<>();
+        /** trip id -> its timetable */
+        final Map<String, List<TripIndex.ScheduledStop>> stopTimes = new HashMap<>();
+        /** the timetable's time zone, from agency.txt. Every agency in one GTFS zip must share it. */
+        ZoneId zone = ZoneId.of("America/Chicago");
 
         StaticFeed(Agency agency) {
             this.agency = agency;
@@ -169,9 +180,22 @@ public class RouteCron {
 
         void stopTime(Map<String, String> row) {
             int sequence = Integer.parseInt(row.get("stop_sequence"));
-            lastStopOfTrip.merge(agency.prefixed(row.get("trip_id")),
-                    new Object[]{sequence, agency.prefixed(row.get("stop_id"))},
+            String tripId = agency.prefixed(row.get("trip_id"));
+            String stopId = agency.prefixed(row.get("stop_id"));
+            lastStopOfTrip.merge(tripId, new Object[]{sequence, stopId},
                     (old, now) -> (int) now[0] > (int) old[0] ? now : old);
+            stopTimes.computeIfAbsent(tripId, k -> new ArrayList<>()).add(new TripIndex.ScheduledStop(
+                    sequence, stopId, secondsOfDay(row.get("arrival_time")), secondsOfDay(row.get("departure_time"))));
+        }
+
+        void agency(Map<String, String> row) {
+            String name = row.get("agency_timezone");
+            if (name == null || name.isBlank()) return;
+            try {
+                zone = ZoneId.of(name.trim());
+            } catch (DateTimeException ex) {
+                log.warn("Unknown time zone {} in {}'s agency.txt, keeping {}", name, agency.id(), zone);
+            }
         }
 
         /**
@@ -195,6 +219,13 @@ public class RouteCron {
                             .build())
                     .toList();
         }
+    }
+
+    /** "25:10:00" -> 90600 seconds after the service day starts. Null when blank (the schedule left it out). */
+    static Integer secondsOfDay(String time) {
+        if (time == null || time.isBlank()) return null;
+        String[] parts = time.trim().split(":");
+        return Integer.parseInt(parts[0]) * 3600 + Integer.parseInt(parts[1]) * 60 + Integer.parseInt(parts[2]);
     }
 
     /** Compass abbreviations that stay in capitals when a stop name is tidied. */

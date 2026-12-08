@@ -16,6 +16,9 @@ import java.io.ByteArrayInputStream;
 import java.util.List;
 import java.io.InputStream;
 import java.util.Map;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -372,5 +375,94 @@ class GTFSParserDelayTest {
                 .addEntity(routedTripUpdate("1", "t1", "10", 0, scheduled(1).setDeparture(delay(60))))), RPT);
 
         verify(history, times(2)).saveAll(anyList());
+    }
+
+    // --- Rochester gives predicted times only: the delay is worked out from its timetable ---
+
+    private static final ZoneId CHICAGO = ZoneId.of("America/Chicago");
+
+    /** Epoch seconds of a local clock time in Rochester. */
+    private static long at(String day, String time) {
+        return LocalDate.parse(day).atTime(LocalTime.parse(time)).atZone(CHICAGO).toEpochSecond();
+    }
+
+    private static TripUpdate.StopTimeEvent time(long epochSeconds) {
+        return TripUpdate.StopTimeEvent.newBuilder().setTime(epochSeconds).setUncertainty(120).build();
+    }
+
+    /** Trip rpt:t1 on route rpt:26: stop 1 at 19:45, stop 2 at 19:50. */
+    private void timetable(int firstDeparture) {
+        trips.replace("rpt", Map.of("rpt:t1", new TripIndex.Trip("rpt:26", 0)), Map.of("rpt:t1", List.of(
+                new TripIndex.ScheduledStop(1, "rpt:0:4099", firstDeparture, firstDeparture),
+                new TripIndex.ScheduledStop(2, "rpt:0:3069", firstDeparture + 300, firstDeparture + 300))), CHICAGO);
+    }
+
+    private void parseRochester(TripUpdate.StopTimeUpdate.Builder stop) throws Exception {
+        parser.parse(stream(feedAt(1_700_000_000L).addEntity(tripUpdate("1", "t1", stop))), RPT);
+    }
+
+    @Test
+    void anotherAgencysDelayIsWorkedOutFromThePredictedTimeAndTheTimetable() throws Exception {
+        timetable(19 * 3600 + 45 * 60);
+
+        parseRochester(scheduled(2).setStopId("0:3069").setDeparture(time(at("2026-12-07", "19:53:00"))));
+
+        assertThat(delays.getDelay("rpt:t1")).isEqualTo(180);   // due 19:50, leaving 19:53
+        assertThat(savedSamples()).singleElement().satisfies(sample -> {
+            assertThat(sample.getDelaySeconds()).isEqualTo(180);
+            assertThat(sample.getRouteId()).isEqualTo("rpt:26");
+        });
+    }
+
+    @Test
+    void anEarlyBusGetsANegativeWorkedOutDelay() throws Exception {
+        timetable(19 * 3600 + 45 * 60);
+
+        parseRochester(scheduled(1).setArrival(time(at("2026-12-07", "19:44:00"))));
+
+        assertThat(delays.getDelay("rpt:t1")).isEqualTo(-60);
+    }
+
+    @Test
+    void aTripThatStartedBeforeMidnightIsMatchedToThePreviousDay() throws Exception {
+        timetable(23 * 3600 + 50 * 60);   // stop 2 due 23:55
+
+        parseRochester(scheduled(2).setDeparture(time(at("2026-12-08", "00:02:00"))));
+
+        assertThat(delays.getDelay("rpt:t1")).isEqualTo(420);
+    }
+
+    @Test
+    void theTripsStartDateIsUsedWhenTheFeedSendsIt() throws Exception {
+        timetable(19 * 3600 + 45 * 60);
+        TripUpdate.Builder update = TripUpdate.newBuilder()
+                .setTrip(TripDescriptor.newBuilder().setTripId("t1").setStartDate("20261207"))
+                .addStopTimeUpdate(scheduled(1).setDeparture(time(at("2026-12-07", "19:46:00"))));
+
+        parser.parse(stream(feedAt(1_700_000_000L)
+                .addEntity(FeedEntity.newBuilder().setId("1").setTripUpdate(update))), RPT);
+
+        assertThat(delays.getDelay("rpt:t1")).isEqualTo(60);
+    }
+
+    @Test
+    void theStopIsFoundByItsIdWhenTheSequenceIsMissing() throws Exception {
+        timetable(19 * 3600 + 45 * 60);
+
+        parseRochester(TripUpdate.StopTimeUpdate.newBuilder().setStopId("0:3069")
+                .setDeparture(time(at("2026-12-07", "19:51:00"))));
+
+        assertThat(delays.getDelay("rpt:t1")).isEqualTo(60);
+    }
+
+    @Test
+    void noTimetableOrAnImpossibleDelayMeansNoEstimate() throws Exception {
+        trips.replace("rpt", Map.of());   // routes only, no timetable
+        parseRochester(scheduled(1).setDeparture(time(at("2026-12-07", "19:46:00"))));
+        assertThat(delays.getDelay("rpt:t1")).isNull();
+
+        timetable(8 * 3600);              // due at 08:00, predicted in the evening: the wrong trip or day
+        parseRochester(scheduled(1).setDeparture(time(at("2026-12-07", "19:46:00"))));
+        assertThat(delays.getDelay("rpt:t1")).isNull();
     }
 }

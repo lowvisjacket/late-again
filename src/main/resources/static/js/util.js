@@ -36,6 +36,13 @@ export function forAgency(url) {
   return `${url}${url.includes('?') ? '&' : '?'}agency=${encodeURIComponent(agency.id)}`;
 }
 
+/** An id as people should see it: without the agency prefix the server adds ("rpt:120" -> "120"). */
+export function shownId(id) {
+  const prefix = agency ? `${agency.id}:` : null;
+  const text = String(id);
+  return prefix && text.startsWith(prefix) ? text.slice(prefix.length) : text;
+}
+
 /** fetch() + JSON, throwing an Error that carries the HTTP status so callers can tell a 404 apart. */
 export async function getJson(url, options) {
   const res = await fetch(url, options);

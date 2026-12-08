@@ -1,5 +1,9 @@
 # late again
 
+[![CI](https://github.com/lowvisjacket/late-again/actions/workflows/CI.yaml/badge.svg)](https://github.com/lowvisjacket/late-again/actions/workflows/CI.yaml)
+[![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white)](https://openjdk.org/projects/jdk/21/)
+[![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+
 A live map of every bus and train in two Minnesota cities:
 
 - **Twin Cities:** every Metro Transit bus and train in Minneapolis and Saint Paul.

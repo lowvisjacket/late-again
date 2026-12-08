@@ -14,8 +14,8 @@ See where your ride is right now, and whether it is running late.
 ![Rochester in dark mode: routes 25, 26 and 203 ticked and drawn across the city, and a Route 203 popup heading to Downtown Transit Center B at 18 mph, on time](docs/screenshots/rochester.png)
 <p align="center"><em>Rochester: three routes ticked, and the details of a Route 203 bus</em></p>
 
-![A Route 3 vehicle selected: its route is highlighted, vehicles carry delay tags such as +3, and the popup shows speed, schedule status and how many vehicles are live](docs/screenshots/route.png)
-<p align="center"><em>Twin Cities: a Route 3 bus and its whole route</em></p>
+![The Twin Cities in dark mode: six routes ticked and drawn across Minneapolis and Saint Paul with their live vehicles, and the route list showing how many vehicles are live on each](docs/screenshots/twin-cities.png)
+<p align="center"><em>Twin Cities: six routes ticked across Minneapolis and Saint Paul</em></p>
 
 <table align="center">
   <tr>

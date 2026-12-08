@@ -10,6 +10,7 @@ export function initVehicles({ map, els, labelFor, onLive, onOpen, onClose }) {
   const layer = L.layerGroup().addTo(map);
   const markers = new Map(); // vehicleId -> { marker, root, arrow, dot, tag, data, angle }
   let snapshot = null;       // latest full list from the stream; null until the first event
+  let receivedAt = null;     // Date.now() when that snapshot arrived, for the "checked …" age
   let filter = new Set();    // checked route ids; empty means "show everything"
   let state = 'connecting';
   let shownCount = 0;
@@ -41,6 +42,7 @@ export function initVehicles({ map, els, labelFor, onLive, onOpen, onClose }) {
     es.addEventListener('vehicles', (event) => {
       try {
         snapshot = JSON.parse(event.data);
+        receivedAt = Date.now();
       } catch (err) {
         console.warn('Ignoring a vehicle update that was not valid JSON', err);
         return;
@@ -173,7 +175,8 @@ export function initVehicles({ map, els, labelFor, onLive, onOpen, onClose }) {
 
     box.append(head, rows);
     if (v.routeId != null) box.append(el('p', 'pop__route', routeSummary(v.routeId)));
-    box.append(el('p', 'pop__age', `updated ${formatAge(Date.now() / 1000 - v.time)}`));
+    // The vehicle's own GPS time. The agency feed is often 20-60s behind, so this is not our refresh time.
+    box.append(el('p', 'pop__age', `position from ${formatAge(Date.now() / 1000 - v.time)}`));
     return box;
   }
 
@@ -297,10 +300,12 @@ export function initVehicles({ map, els, labelFor, onLive, onOpen, onClose }) {
     renderAge();
   }
 
-  /** The age ticks every second, so it lives outside the aria-live text. */
+  /**
+   * How long since we last heard from our server (each vehicle's popup shows its own position age).
+   * The age ticks every second, so it lives outside the aria-live text.
+   */
   function renderAge() {
-    const newest = snapshot?.reduce((max, v) => Math.max(max, v.time ?? 0), 0);
-    els.age.textContent = newest ? `updated ${formatAge(Date.now() / 1000 - newest)}` : '';
+    els.age.textContent = receivedAt ? `checked ${formatAge((Date.now() - receivedAt) / 1000)}` : '';
   }
 
   function renderEmpty() {

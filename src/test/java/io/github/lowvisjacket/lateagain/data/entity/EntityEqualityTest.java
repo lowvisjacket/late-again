@@ -23,7 +23,7 @@ class EntityEqualityTest {
         return Stream.of(
                 entity("Vehicle", id -> Vehicle.builder().id(str(id)).licensePlate("bus").build()),
                 entity("Route", id -> Route.builder().id(str(id)).agencyId(1).routeLabel("5").build()),
-                entity("Stop", id -> Stop.builder().stopId(lng(id)).latitude(44.9).longitude(-93.2).build()),
+                entity("Stop", id -> Stop.builder().stopId(str(id)).latitude(44.9).longitude(-93.2).build()),
                 entity("Location", id -> Location.builder().id(str(id)).locationTime(1L).latitude(44.9).longitude(-93.2).build()),
                 entity("Agency", id -> Agency.builder().agencyId(intg(id)).agencyName("Metro Transit").build()),
                 entity("AlertMessage", id -> AlertMessage.builder().id(str(id)).alertText("closed").build()),
@@ -95,10 +95,6 @@ class EntityEqualityTest {
 
     private static String str(Integer n) {
         return n == null ? null : "id-" + n;
-    }
-
-    private static Long lng(Integer n) {
-        return n == null ? null : n.longValue();
     }
 
     private static Integer intg(Integer n) {

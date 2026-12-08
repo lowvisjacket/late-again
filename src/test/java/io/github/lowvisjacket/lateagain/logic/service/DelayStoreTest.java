@@ -21,7 +21,7 @@ class DelayStoreTest {
 
     @Test
     void returnsLateEarlyAndOnTimeDelaysAsGiven() {
-        store.replaceAll(Map.of("late", 180, "early", -90, "onTime", 0));
+        store.replaceAll("metro", Map.of("late", 180, "early", -90, "onTime", 0));
 
         assertThat(store.getDelay("late")).isEqualTo(180);
         assertThat(store.getDelay("early")).isEqualTo(-90);
@@ -30,8 +30,8 @@ class DelayStoreTest {
 
     @Test
     void replaceAllDropsTripsThatAreNoLongerInTheFeed() {
-        store.replaceAll(Map.of("a", 60, "b", 120));
-        store.replaceAll(Map.of("b", 30));
+        store.replaceAll("metro", Map.of("a", 60, "b", 120));
+        store.replaceAll("metro", Map.of("b", 30));
 
         assertThat(store.getDelay("a")).isNull();
         assertThat(store.getDelay("b")).isEqualTo(30);
@@ -44,7 +44,7 @@ class DelayStoreTest {
         input.put("noDelay", null);
         input.put(null, 5);
 
-        store.replaceAll(input);
+        store.replaceAll("metro", input);
 
         assertThat(store.getDelay("ok")).isEqualTo(10);
         assertThat(store.getDelay("noDelay")).isNull();
@@ -53,7 +53,7 @@ class DelayStoreTest {
     @Test
     void laterChangesToTheCallersMapDoNotLeakIn() {
         Map<String, Integer> input = new HashMap<>(Map.of("a", 10));
-        store.replaceAll(input);
+        store.replaceAll("metro", input);
         input.put("a", 999);
 
         assertThat(store.getDelay("a")).isEqualTo(10);

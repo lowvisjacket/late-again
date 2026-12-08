@@ -23,7 +23,7 @@ class RelatedRepositoriesTest extends RepositoryTestBase {
     }
 
     private Stop stop() {
-        return em.persist(Stop.builder().stopId(17940L).latitude(44.95).longitude(-93.26).build());
+        return em.persist(Stop.builder().stopId("17940").latitude(44.95).longitude(-93.26).build());
     }
 
     // --- location ---
@@ -83,7 +83,7 @@ class RelatedRepositoriesTest extends RepositoryTestBase {
 
         Departure found = departures.findById(saved.getId()).orElseThrow();
         assertThat(found.isActual()).isTrue();
-        assertThat(found.getStop().getStopId()).isEqualTo(17940L);
+        assertThat(found.getStop().getStopId()).isEqualTo("17940");
         assertThat(found.getRoute().getId()).isEqualTo("5");
         assertThat(found.getAgency().getAgencyName()).isEqualTo("Metro Transit");
     }

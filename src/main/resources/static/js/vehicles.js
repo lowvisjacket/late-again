@@ -1,6 +1,6 @@
 // Live vehicles: one Server-Sent Events stream, one marker per vehicle, plus the status pill.
 /* global L */
-import { el, routeColor, badgeText, markerText, routeName, formatAge, formatSpeed, formatDelay, delayTag } from './util.js';
+import { el, routeColor, badgeText, markerText, routeName, formatAge, formatSpeed, formatDelay, delayTag, forAgency } from './util.js';
 
 const STREAM_URL = '/api/v1/vehicles/stream';
 const RETRY_MS = 5000;
@@ -16,6 +16,7 @@ export function initVehicles({ map, els, labelFor, onLive, onOpen, onClose }) {
   let shownCount = 0;
   let openEntry = null;      // the vehicle whose popup is open, so its text can keep ticking
   let rover = null;          // the one vehicle that Tab lands on (see "keyboard" below)
+  let source = null;         // the open EventSource; replaced when the city changes
   const entryOf = new WeakMap(); // marker element -> its entry, for keyboard events
 
   map.on('popupopen', (e) => {
@@ -35,11 +36,15 @@ export function initVehicles({ map, els, labelFor, onLive, onOpen, onClose }) {
   // ----- stream -----
 
   function connect() {
-    const es = new EventSource(STREAM_URL);
+    const es = new EventSource(forAgency(STREAM_URL));
+    source = es;
+    // After a city switch the old stream is closed, but an event or retry may already be on its way.
+    const stale = () => source !== es;
 
-    es.onopen = () => setState('live');
+    es.onopen = () => { if (!stale()) setState('live'); };
 
     es.addEventListener('vehicles', (event) => {
+      if (stale()) return;
       try {
         snapshot = JSON.parse(event.data);
         receivedAt = Date.now();
@@ -53,14 +58,33 @@ export function initVehicles({ map, els, labelFor, onLive, onOpen, onClose }) {
     });
 
     es.onerror = () => {
+      if (stale()) return;
       setState('reconnecting');
       // EventSource retries by itself after a dropped connection (readyState CONNECTING).
       // After an HTTP error it gives up for good (CLOSED), so then we start a fresh one.
       if (es.readyState === EventSource.CLOSED) {
         es.close();
-        setTimeout(connect, RETRY_MS);
+        setTimeout(() => { if (!stale()) connect(); }, RETRY_MS);
       }
     };
+  }
+
+  /** Another city was picked: drop every marker and listen to that city's stream instead. */
+  function reload() {
+    source?.close();
+    map.closePopup();
+    layer.clearLayers();
+    markers.clear();
+    rover = null;
+    openEntry = null;
+    snapshot = null;
+    receivedAt = null;
+    shownCount = 0;
+    filter = new Set();
+    state = 'connecting';
+    els.empty.hidden = true;
+    renderStatus();
+    connect();
   }
 
   // ----- markers -----
@@ -334,6 +358,7 @@ export function initVehicles({ map, els, labelFor, onLive, onOpen, onClose }) {
   }
 
   return {
+    reload,
     /** Show only these routes. Filtering happens here in the browser; the stream is never reopened. */
     setFilter(routeIds) {
       filter = new Set(routeIds);

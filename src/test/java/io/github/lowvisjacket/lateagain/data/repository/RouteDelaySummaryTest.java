@@ -42,7 +42,7 @@ class RouteDelaySummaryTest extends RepositoryTestBase {
         sample("20", 30, SATURDAY_AFTERNOON);
         delays.flush();
 
-        List<RouteDelaySummary> rows = delays.summariseSince(SINCE);
+        List<RouteDelaySummary> rows = delays.summariseSince(SINCE, "metro");
 
         RouteDelaySummary everything = find(rows, "10", null, null);
         assertThat(everything.getSamples()).isEqualTo(4);
@@ -62,6 +62,17 @@ class RouteDelaySummaryTest extends RepositoryTestBase {
 
     @Test
     void returnsNothingWhenThereAreNoSamples() {
-        assertThat(delays.summariseSince(SINCE)).isEmpty();
+        assertThat(delays.summariseSince(SINCE, "metro")).isEmpty();
+    }
+
+    @Test
+    void summarisesOneAgencyAtATime() {
+        sample("10", 0, WEDNESDAY_MORNING);   // Metro, the column default
+        delays.save(RouteDelay.builder().routeId("rpt:10").tripId("t").delaySeconds(0)
+                .sampledAt(WEDNESDAY_MORNING).feed("rpt").build());
+        delays.flush();
+
+        assertThat(delays.summariseSince(SINCE, "metro")).extracting(RouteDelaySummary::getRouteId).containsOnly("10");
+        assertThat(delays.summariseSince(SINCE, "rpt")).extracting(RouteDelaySummary::getRouteId).containsOnly("rpt:10");
     }
 }

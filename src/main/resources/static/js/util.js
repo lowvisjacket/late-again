@@ -17,6 +17,32 @@ export function debounce(fn, ms) {
   };
 }
 
+// ----- which agency (city) the map shows -----
+// map.js sets it from the city switch. Every request for agency data goes through forAgency().
+
+let agency = null; // { id, name, operator, tagline, latitude, longitude, zoom }
+
+export function setAgency(next) {
+  agency = next;
+}
+
+export function currentAgency() {
+  return agency;
+}
+
+/** The URL with `agency=` added for the agency on screen, so the server answers for that city only. */
+export function forAgency(url) {
+  if (!agency) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}agency=${encodeURIComponent(agency.id)}`;
+}
+
+/** An id as people should see it: without the agency prefix the server adds ("rpt:120" -> "120"). */
+export function shownId(id) {
+  const prefix = agency ? `${agency.id}:` : null;
+  const text = String(id);
+  return prefix && text.startsWith(prefix) ? text.slice(prefix.length) : text;
+}
+
 /** fetch() + JSON, throwing an Error that carries the HTTP status so callers can tell a 404 apart. */
 export async function getJson(url, options) {
   const res = await fetch(url, options);

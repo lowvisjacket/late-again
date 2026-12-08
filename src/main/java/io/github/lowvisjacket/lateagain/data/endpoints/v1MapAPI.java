@@ -1,5 +1,6 @@
 package io.github.lowvisjacket.lateagain.data.endpoints;
 
+import io.github.lowvisjacket.lateagain.config.TransitAgencies;
 import io.github.lowvisjacket.lateagain.data.repository.StopRepository;
 import io.github.lowvisjacket.lateagain.logic.service.VehicleService;
 import org.springframework.http.HttpStatus;
@@ -17,10 +18,12 @@ public class v1MapAPI {
 
     private final StopRepository stopRepository;
     private final VehicleService vehicleService;
+    private final TransitAgencies agencies;
 
-    public v1MapAPI(StopRepository stopRepository, VehicleService vehicleService) {
+    public v1MapAPI(StopRepository stopRepository, VehicleService vehicleService, TransitAgencies agencies) {
         this.stopRepository = stopRepository;
         this.vehicleService = vehicleService;
+        this.agencies = agencies;
     }
 
     /** GET /api/v1/stops?minLat=&minLon=&maxLat=&maxLon= : stops inside the visible map box. */
@@ -34,18 +37,20 @@ public class v1MapAPI {
                 .stream().map(StopDto::from).toList();
     }
 
-    /** GET /api/v1/vehicles?routeId= : one-off snapshot of live vehicles. routeId is optional. */
+    /** GET /api/v1/vehicles?agency=&routeId= : one-off snapshot of one agency's live vehicles. Both are optional. */
     @GetMapping("/vehicles")
-    public List<VehicleDto> getVehicles(@RequestParam(required = false) String routeId) {
-        return vehicleService.getLive(routeId);
+    public List<VehicleDto> getVehicles(@RequestParam(required = false) String agency,
+                                        @RequestParam(required = false) String routeId) {
+        return vehicleService.getLive(agencies.get(agency).id(), routeId);
     }
 
     /**
-     * GET /api/v1/vehicles/stream?routeId= : Server-Sent Events. Sends a "vehicles" event with the full
+     * GET /api/v1/vehicles/stream?agency=&routeId= : Server-Sent Events, for one agency. Sends a "vehicles" event with the full
      * list on connect and every 5 seconds after. Browser: new EventSource(url).
      */
     @GetMapping(value = "/vehicles/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streamVehicles(@RequestParam(required = false) String routeId) {
-        return vehicleService.subscribe(routeId);
+    public SseEmitter streamVehicles(@RequestParam(required = false) String agency,
+                                     @RequestParam(required = false) String routeId) {
+        return vehicleService.subscribe(agencies.get(agency).id(), routeId);
     }
 }

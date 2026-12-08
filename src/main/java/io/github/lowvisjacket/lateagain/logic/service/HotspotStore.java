@@ -20,6 +20,8 @@ public class HotspotStore {
     private static final int GRID = 1000;
     /** Most cells one answer may hold, so the response cannot grow without limit. */
     static final int MAX_CELLS = 5000;
+    /** How far past an agency's outermost stops its heatmap reaches (about 5 km). */
+    static final double AREA_MARGIN_DEGREES = 0.05;
 
     /** One cell of the heatmap: where it is and how heavy it is. */
     public record Cell(double latitude, double longitude, double weight) {}
@@ -48,6 +50,33 @@ public class HotspotStore {
                 ON CONFLICT (kind, cell_lat, cell_lon, hour_bucket)
                 DO UPDATE SET weight = hotspot.weight + EXCLUDED.weight
                 """, rows);
+    }
+
+    /**
+     * Like {@link #sum(HotspotKind, Instant)}, but only cells in one agency's area: the box around its stops,
+     * plus a margin. Hotspot rows carry no agency, but the agencies are far apart, so place is enough.
+     * Empty when that agency has no stops loaded yet.
+     */
+    public List<Cell> sum(HotspotKind kind, Instant since, String feed) {
+        return jdbc.query("""
+                SELECT h.cell_lat, h.cell_lon, SUM(h.weight) AS weight
+                FROM hotspot h,
+                     (SELECT min(latitude) AS min_lat, max(latitude) AS max_lat,
+                             min(longitude) AS min_lon, max(longitude) AS max_lon
+                      FROM stop WHERE feed = ?) AS area
+                WHERE h.kind = ? AND h.hour_bucket >= ?
+                  AND h.cell_lat BETWEEN floor((area.min_lat - ?) * ?) AND ceil((area.max_lat + ?) * ?)
+                  AND h.cell_lon BETWEEN floor((area.min_lon - ?) * ?) AND ceil((area.max_lon + ?) * ?)
+                GROUP BY h.cell_lat, h.cell_lon
+                ORDER BY weight DESC
+                LIMIT ?
+                """,
+                (rs, i) -> new Cell((double) rs.getInt("cell_lat") / GRID,
+                        (double) rs.getInt("cell_lon") / GRID, rs.getDouble("weight")),
+                feed, kind.name(), Timestamp.from(since),
+                AREA_MARGIN_DEGREES, GRID, AREA_MARGIN_DEGREES, GRID,
+                AREA_MARGIN_DEGREES, GRID, AREA_MARGIN_DEGREES, GRID,
+                MAX_CELLS);
     }
 
     /** Total weight per cell for one kind since {@code since}, heaviest first, at most {@value #MAX_CELLS} cells. */

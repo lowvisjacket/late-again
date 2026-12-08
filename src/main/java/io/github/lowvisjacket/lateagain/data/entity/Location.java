@@ -73,6 +73,11 @@ public class Location {
     /** Speed, 0 or more. */
     private Float speed;
 
+    /** Which agency's feed this came from ({@code late-again.agencies[].id}). Defaults to Metro, like the column. */
+    @Builder.Default
+    @Column(nullable = false)
+    private String feed = "metro";
+
     /** When the row was inserted. Set by Hibernate, never updated. */
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

@@ -1,6 +1,6 @@
 // The route picker: list, search, checkboxes, and the lines drawn for checked routes.
 /* global L */
-import { el, getJson, routeColor, badgeText, routeName, byLabel, formatAge, formatSpeed, formatDelay } from './util.js';
+import { el, getJson, routeColor, badgeText, routeName, byLabel, formatAge, formatSpeed, formatDelay, forAgency, shownId } from './util.js';
 
 const LIST = new Intl.ListFormat('en', { type: 'conjunction' }); // "a, b and c"
 const MAX_LISTED = 8; // vehicles listed in the route details
@@ -15,6 +15,7 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
   const layers = new Map();   // route id -> the Leaflet layer currently on the map
   let detail = null;          // the open route details: { id, refresh, close }
   let preview = null;         // the route shown because one of its vehicles is open: { id, layer }
+  let loadCount = 0;          // goes up with every load, so a slow answer for the previous city is ignored
 
   els.dialogClose.addEventListener('click', () => els.dialog.close());
   // A click on the dimmed area around the dialog lands on the <dialog> element itself.
@@ -35,11 +36,14 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
   });
 
   async function load() {
+    const mine = ++loadCount;
     showMessage('Loading routes…');
     try {
-      const routes = await getJson('/api/v1/routes');
+      const routes = await getJson(forAgency('/api/v1/routes'));
+      if (mine !== loadCount) return;
       renderList(routes.sort(byLabel));
     } catch (err) {
+      if (mine !== loadCount) return;
       console.warn('Could not load routes', err);
       showMessage("Couldn't load routes. Check your connection and try again.", true);
     }
@@ -381,8 +385,24 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
     els.list.hidden = false;
   }
 
+  /** Another city was picked: untick everything, take its lines off the map and load that city's routes. */
+  function reload() {
+    detail?.close();
+    hidePreview();
+    for (const group of layers.values()) group.remove();
+    layers.clear();
+    selected.clear();
+    onSelectionChange(selected);
+    rows.clear();
+    els.list.replaceChildren();
+    els.search.value = '';
+    updateMeta();
+    return load();
+  }
+
   return {
     load,
+    reload,
     /** Tick a route, draw its line and fly the map to it. Used by the rankings. */
     async show(id) {
       const row = rows.get(id);
@@ -397,7 +417,7 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
     hidePreview,
     /** The label to show for a route id, falling back to the id itself. */
     labelFor(id) {
-      return rows.get(id)?.route.label ?? id;
+      return rows.get(id)?.route.label ?? shownId(id);
     },
     /** Called by the vehicle layer with Map<routeId, { count, directions }> after every update. */
     setLive(summary) {

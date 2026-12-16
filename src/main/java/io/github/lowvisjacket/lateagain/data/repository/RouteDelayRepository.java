@@ -1,5 +1,6 @@
 package io.github.lowvisjacket.lateagain.data.repository;
 
+import io.github.lowvisjacket.lateagain.logic.util.TransitConstants;
 import io.github.lowvisjacket.lateagain.data.entity.RouteDelay;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -52,8 +53,10 @@ public interface RouteDelayRepository extends JpaRepository<RouteDelay, Long> {
                        local_day IN (0, 6) AS weekend
                 FROM (
                     SELECT route_id, delay_seconds,
-                           extract(hour FROM sampled_at AT TIME ZONE 'America/Chicago') AS local_hour,
-                           extract(dow FROM sampled_at AT TIME ZONE 'America/Chicago') AS local_day
+                           extract(hour FROM sampled_at AT TIME ZONE '""" + TransitConstants.TIME_ZONE + """
+') AS local_hour,
+                           extract(dow FROM sampled_at AT TIME ZONE '""" + TransitConstants.TIME_ZONE + """
+') AS local_day
                     FROM route_delay
                     WHERE route_id IS NOT NULL AND feed = :feed AND sampled_at >= :since
                 ) AS local_samples

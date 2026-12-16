@@ -3,13 +3,9 @@ package io.github.lowvisjacket.lateagain.logic.gtfs;
 import com.google.transit.realtime.GtfsRealtime.*;
 import io.github.lowvisjacket.lateagain.config.TransitAgencies.Agency;
 import io.github.lowvisjacket.lateagain.data.entity.*;
-import io.github.lowvisjacket.lateagain.data.repository.AlertMessageRepository;
-import io.github.lowvisjacket.lateagain.data.repository.DirectionRepository;
-import io.github.lowvisjacket.lateagain.data.repository.LocationRepository;
-import io.github.lowvisjacket.lateagain.data.repository.RouteDelayRepository;
-import io.github.lowvisjacket.lateagain.data.repository.RouteRepository;
-import io.github.lowvisjacket.lateagain.data.repository.VehicleRepository;
+import io.github.lowvisjacket.lateagain.data.repository.*;
 import io.github.lowvisjacket.lateagain.logic.service.DelayStore;
+import io.github.lowvisjacket.lateagain.logic.util.TransitConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -19,11 +15,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+
 @Slf4j
 @Service
 public class GTFSParser {
@@ -140,6 +135,15 @@ public class GTFSParser {
         boolean sawTripUpdate = false;
         Instant sampledAt = feed.getHeader().hasTimestamp()
                 ? Instant.ofEpochSecond(feed.getHeader().getTimestamp()) : Instant.now();
+        Set<String> vehiclePositionViews =
+                locationRepository.findLatestPerVehicle(
+                                sampledAt.getEpochSecond() - TransitConstants.LIVE_SECONDS,
+                                agency.id(),
+                                null
+                        )
+                        .stream()
+                        .map(VehiclePositionView::getTripId)
+                        .collect(Collectors.toSet());
 
         for (FeedEntity entity : feed.getEntityList()) {
             if (!entity.hasTripUpdate()) continue;
@@ -156,7 +160,7 @@ public class GTFSParser {
 
             // history rows need a route to group by, so trips without one are not sampled
             TripIndex.Trip onRoute = routeOf(trip, agency);
-            if (onRoute.routeId() != null) {
+            if (onRoute.routeId() != null && vehiclePositionViews.contains(tripId)) {
                 samples.add(RouteDelay.builder()
                         .routeId(onRoute.routeId())
                         .tripId(tripId)

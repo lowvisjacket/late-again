@@ -1,5 +1,6 @@
 package io.github.lowvisjacket.lateagain.data.endpoints;
 
+import io.github.lowvisjacket.lateagain.logic.util.TransitConstants;
 import io.github.lowvisjacket.lateagain.config.TransitAgencies;
 import io.github.lowvisjacket.lateagain.logic.service.HotspotKind;
 import io.github.lowvisjacket.lateagain.logic.service.HotspotService;
@@ -12,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 
@@ -49,6 +49,6 @@ public class HeatmapController {
         List<double[]> points = hotspotService.heatmap(feed, k, days).stream()
                 .map(c -> new double[]{c.latitude(), c.longitude(), c.weight()})
                 .toList();
-        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(1))).body(points);
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(TransitConstants.HEATMAP_CACHE_FOR)).body(points);
     }
 }

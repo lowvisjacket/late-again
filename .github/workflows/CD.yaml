@@ -1,0 +1,49 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: cd-lightsail-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  actions: read   # needed to download the jar from the CI run
+
+jobs:
+  deploy:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+
+    steps:
+      - name: Download app jar
+        uses: actions/download-artifact@v4
+        with:
+          name: app-jar
+          path: dist
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+        run: |
+          mkdir -p -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_deploy
+
+      - name: Upload and deploy
+        env:
+            TARGET: deploy@${{ secrets.LIGHTSAIL_HOST }}
+        run: |
+            scp -i ~/.ssh/id_deploy dist/late-again-*.jar "$TARGET:late-again.jar.part"
+            ssh -i ~/.ssh/id_deploy "$TARGET" 'mv -f late-again.jar.part late-again.jar.new && sudo /opt/lateagain/deploy.sh'

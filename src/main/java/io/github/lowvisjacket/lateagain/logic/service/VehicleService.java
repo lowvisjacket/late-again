@@ -2,6 +2,7 @@ package io.github.lowvisjacket.lateagain.logic.service;
 
 import io.github.lowvisjacket.lateagain.data.endpoints.VehicleDto;
 import io.github.lowvisjacket.lateagain.data.repository.LocationRepository;
+import io.github.lowvisjacket.lateagain.logic.util.TransitConstants;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -18,9 +19,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @Service
 public class VehicleService {
 
-    /** A vehicle counts as live if it reported within this many seconds. */
-    static final long LIVE_SECONDS = 60;
-
     private record Subscriber(SseEmitter emitter, String feed, String routeId) {}
 
     private final LocationRepository locationRepository;
@@ -34,7 +32,7 @@ public class VehicleService {
 
     /** Latest position of every live vehicle of one agency, optionally only for one route (routeId may be null). */
     public List<VehicleDto> getLive(String feed, String routeId) {
-        long since = Instant.now().getEpochSecond() - LIVE_SECONDS;
+        long since = Instant.now().getEpochSecond() - TransitConstants.LIVE_SECONDS;
         return locationRepository.findLatestPerVehicle(since, feed, routeId).stream()
                 .map(v -> VehicleDto.from(v, delayStore.getDelay(v.getTripId())))
                 .toList();

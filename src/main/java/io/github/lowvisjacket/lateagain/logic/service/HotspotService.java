@@ -2,6 +2,7 @@ package io.github.lowvisjacket.lateagain.logic.service;
 
 import io.github.lowvisjacket.lateagain.data.repository.LocationRepository;
 import io.github.lowvisjacket.lateagain.data.repository.VehiclePositionView;
+import io.github.lowvisjacket.lateagain.logic.util.TransitConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -17,10 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class HotspotService {
 
-    static final long LIVE_SECONDS = 60;
     static final int MAX_DAYS = 30;
-    /** How long an answer is reused. The browser is told the same, but a browser can ignore it. */
-    static final Duration CACHE_FOR = Duration.ofMinutes(1);
 
     private record Cached(Instant at, List<HotspotStore.Cell> cells) {}
 
@@ -43,7 +41,7 @@ public class HotspotService {
         try {
             Instant now = Instant.now();
             List<VehiclePositionView> live =
-                    locationRepository.findLatestPerVehicle(now.getEpochSecond() - LIVE_SECONDS, null, null);
+                    locationRepository.findLatestPerVehicle(now.getEpochSecond() - TransitConstants.LIVE_SECONDS, null, null);
             store.add(detector.detect(live), now);
         } catch (Exception ex) {
             log.warn("Hotspot sampling failed", ex);
@@ -60,7 +58,7 @@ public class HotspotService {
         Instant now = Instant.now();
         // compute() lets one caller run the query while the others for the same key wait for its answer
         return cache.compute(feed + ":" + kind + ":" + d, (key, old) ->
-                old != null && old.at().plus(CACHE_FOR).isAfter(now)
+                old != null && old.at().plus(TransitConstants.HEATMAP_CACHE_FOR).isAfter(now)
                         ? old
                         : new Cached(now, store.sum(kind, now.minus(Duration.ofDays(d)), feed))).cells();
     }

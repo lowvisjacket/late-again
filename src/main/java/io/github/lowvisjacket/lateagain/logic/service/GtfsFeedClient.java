@@ -1,7 +1,10 @@
 package io.github.lowvisjacket.lateagain.logic.service;
 
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
+import reactor.core.publisher.Mono;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -38,6 +41,8 @@ public class GtfsFeedClient {
         byte[] body = webClient.get()
                 .uri(URI.create(url))
                 .retrieve()
+                .onStatus(status -> status.value() == 404,
+                        response -> Mono.error(new IllegalStateException("Feed not found: " + url)))
                 .bodyToMono(byte[].class)
                 .timeout(timeout)
                 .block();

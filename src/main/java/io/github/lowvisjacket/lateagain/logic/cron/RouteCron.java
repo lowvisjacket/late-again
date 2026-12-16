@@ -1,5 +1,6 @@
 package io.github.lowvisjacket.lateagain.logic.cron;
 
+import io.github.lowvisjacket.lateagain.logic.util.TransitConstants;
 import io.github.lowvisjacket.lateagain.config.TransitAgencies;
 import io.github.lowvisjacket.lateagain.config.TransitAgencies.Agency;
 import io.github.lowvisjacket.lateagain.data.entity.*;
@@ -126,7 +127,7 @@ public class RouteCron {
         /** trip id -> its timetable */
         final Map<String, List<TripIndex.ScheduledStop>> stopTimes = new HashMap<>();
         /** the timetable's time zone, from agency.txt. Every agency in one GTFS zip must share it. */
-        ZoneId zone = ZoneId.of("America/Chicago");
+        ZoneId zone = ZoneId.of(TransitConstants.TIME_ZONE);
 
         StaticFeed(Agency agency) {
             this.agency = agency;

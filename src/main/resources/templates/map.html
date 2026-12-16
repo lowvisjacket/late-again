@@ -13,7 +13,7 @@
   <link rel="stylesheet" th:href="@{/css/map.css}">
 </head>
 <body>
-  <div id="map" class="map" role="application" aria-label="Live map of Metro Transit vehicles"></div>
+  <div id="map" class="map" role="application" aria-label="Live map of Metro Transit vehicles" th:data-version="${version}"></div>
 
   <div class="status glass">
     <span class="status__dot" id="status-dot" data-state="connecting" aria-hidden="true"></span>

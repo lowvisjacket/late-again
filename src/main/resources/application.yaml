@@ -11,6 +11,8 @@ spring:
         batch_size: 100
 # The agencies the map can switch between. The first one is the default.
 late-again:
+  # filled in from pom.xml by the build; shown at the bottom of the map
+  version: '@project.version@'
   agencies:
     - id: rpt
       name: Rochester

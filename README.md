@@ -12,21 +12,21 @@ A live map of every bus and train in two Minnesota cities:
 
 See where your ride is right now, and whether it is running late.
 
-![Rochester in dark mode: routes 25, 26 and 203 ticked and drawn across the city, and a Route 203 popup heading to Downtown Transit Center B at 18 mph, on time](docs/screenshots/rochester.png)
-<p align="center"><em>Rochester: three routes ticked, and the details of a Route 203 bus</em></p>
+![Rochester on desktop in light mode: the route list beside a city map with Route 25 drawn in teal, and the details of its bus running 3 minutes late to Downtown Transit Center D](docs/screenshots/rochester.png)
+<p align="center"><em>Rochester: the details of a Route 25 bus, with its route across the city</em></p>
 
-![The Twin Cities in dark mode: six routes ticked and drawn across Minneapolis and Saint Paul with their live vehicles, and the route list showing how many vehicles are live on each](docs/screenshots/twin-cities.png)
-<p align="center"><em>Twin Cities: six routes ticked across Minneapolis and Saint Paul</em></p>
+![The Twin Cities on desktop: live vehicles across Minneapolis and Saint Paul, and the route list showing how many vehicles are live on each](docs/screenshots/twin-cities.png)
+<p align="center"><em>Twin Cities: every live bus and train across the metro</em></p>
 
 <table align="center">
   <tr>
-    <td><img src="docs/screenshots/phone.jpg" alt="The Twin Cities map on a phone, with the route picker as a bottom sheet" width="250"></td>
-    <td><img src="docs/screenshots/phone-rochester.png" alt="Rochester on a phone in dark mode: routes 25, 26 and 550 drawn with delay tags such as +6, and the city switch in the bottom sheet" width="250"></td>
+    <td><img src="docs/screenshots/phone-twin-cities.png" alt="The Twin Cities map on a phone, with live vehicles above the route picker in a bottom sheet" width="250"></td>
+    <td><img src="docs/screenshots/phone-rochester.png" alt="Rochester on a phone: the details of a Route 23 bus running 2 minutes late, above the bottom sheet" width="250"></td>
     <td><img src="docs/screenshots/phone-rochester-routes.png" alt="The Rochester route list on a phone: routes 21 to 120 with their colour badges and how many vehicles are live on each" width="250"></td>
   </tr>
   <tr>
     <td align="center"><em>Twin Cities on a phone</em></td>
-    <td align="center"><em>Rochester map</em></td>
+    <td align="center"><em>Rochester vehicle details</em></td>
     <td align="center"><em>Rochester route list</em></td>
   </tr>
 </table>
@@ -51,7 +51,7 @@ You need Java 21 and Docker (the database runs in a container).
 ./mvnw spring-boot:test-run
 ```
 
-Then open <http://localhost:8080>. The first start imports both cities' schedules (Metro Transit first, then Rochester), so routes and lines can take a while to appear.
+Then open <http://localhost:8080>. The first start imports both cities' schedules (Rochester first, then Metro Transit), so routes and lines can take a while to appear.
 
 ## How it is built
 
@@ -69,8 +69,10 @@ The scripts are small and commented, one job each:
 - `vehicles.js` handles the live stream, markers, popups and the status pill.
 - `routes.js` handles the route picker, lines and route details.
 - `stops.js` loads stops for the visible area.
+- `leaderboard.js` is the on-time rankings tab.
 - `heatmap.js` is the trouble spots layer and its controls.
 - `sheet.js` is the panel and the phone bottom sheet.
+- `pick.js` is the small dropdown the rankings filters use.
 - `util.js` holds shared helpers such as route colours and delay wording.
 
 ## Adding a city
@@ -79,7 +81,7 @@ Each city is one entry under `late-again.agencies` in `src/main/resources/applic
 
 ## API
 
-All under `/api/v1`. Endpoints that return a city's data take `?agency=metro` or `?agency=rpt`, and default to `metro`.
+All under `/api/v1`. The routes, vehicles, stream, leaderboard and heatmap endpoints take `?agency=metro` or `?agency=rpt`, and default to `rpt` (Rochester).
 
 | Endpoint | Returns |
 | --- | --- |

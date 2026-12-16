@@ -8,11 +8,13 @@ import io.github.lowvisjacket.lateagain.data.entity.RouteDelay;
 import io.github.lowvisjacket.lateagain.data.entity.Vehicle;
 import io.github.lowvisjacket.lateagain.data.repository.*;
 import io.github.lowvisjacket.lateagain.logic.service.DelayStore;
+import io.github.lowvisjacket.lateagain.logic.util.TransitConstants;
 import org.junit.jupiter.api.Test;
 
 import org.mockito.ArgumentCaptor;
 
 import java.io.ByteArrayInputStream;
+import java.util.Arrays;
 import java.util.List;
 import java.io.InputStream;
 import java.util.Map;
@@ -24,6 +26,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -227,6 +232,16 @@ class GTFSParserDelayTest {
 
     // --- delay history (route_delay samples) ---
 
+    /** Only trips with a live vehicle are sampled: reports one for each of these (prefixed) trip ids. */
+    private void liveVehicles(Agency agency, String... tripIds) {
+        List<VehiclePositionView> views = Arrays.stream(tripIds).map(tripId -> {
+            VehiclePositionView view = mock(VehiclePositionView.class);
+            when(view.getTripId()).thenReturn(tripId);
+            return view;
+        }).toList();
+        when(locations.findLatestPerVehicle(anyLong(), eq(agency.id()), isNull())).thenReturn(views);
+    }
+
     private static FeedMessage.Builder feedAt(long timestamp) {
         return FeedMessage.newBuilder()
                 .setHeader(FeedHeader.newBuilder().setGtfsRealtimeVersion("2.0").setTimestamp(timestamp));
@@ -249,6 +264,7 @@ class GTFSParserDelayTest {
 
     @Test
     void savesOneSamplePerTripWithRouteDirectionStopAndFeedTime() throws Exception {
+        liveVehicles(METRO, "t1", "t2");
         parser.parse(stream(feedAt(1_700_000_000L)
                 .addEntity(routedTripUpdate("1", "t1", "10", 1, scheduled(5).setStopId("19337").setDeparture(delay(180))))
                 .addEntity(routedTripUpdate("2", "t2", "5", 0, scheduled(2).setStopId("100").setArrival(delay(-60))))), METRO);
@@ -270,6 +286,7 @@ class GTFSParserDelayTest {
 
     @Test
     void doesNotSampleTripsWithNoEstimateOrNoRoute() throws Exception {
+        liveVehicles(METRO, "noData", "noRoute", "ok");
         parser.parse(stream(feedAt(1_700_000_000L)
                 .addEntity(routedTripUpdate("1", "noData", "10", 0,
                         stop(1, TripUpdate.StopTimeUpdate.ScheduleRelationship.NO_DATA)))
@@ -282,6 +299,7 @@ class GTFSParserDelayTest {
 
     @Test
     void savesAtMostOncePerMinuteOfFeedTime() throws Exception {
+        liveVehicles(METRO, "t1");
         FeedEntity trip = routedTripUpdate("1", "t1", "10", 0, scheduled(1).setDeparture(delay(60)));
 
         parser.parse(stream(feedAt(1_700_000_000L).addEntity(trip)), METRO);   // saved
@@ -295,6 +313,7 @@ class GTFSParserDelayTest {
 
     @Test
     void aFailedSaveDoesNotBreakTheLiveDelaysAndIsRetriedNextPoll() throws Exception {
+        liveVehicles(METRO, "t1");
         FeedEntity trip = routedTripUpdate("1", "t1", "10", 0, scheduled(1).setDeparture(delay(60)));
         doThrow(new RuntimeException("db down")).when(history).saveAll(anyList());
 
@@ -313,10 +332,24 @@ class GTFSParserDelayTest {
         verify(history, never()).saveAll(anyList());
     }
 
+    @Test
+    void onlySamplesTripsThatHaveALiveVehicle() throws Exception {
+        liveVehicles(METRO, "running");
+
+        parser.parse(stream(feedAt(1_700_000_000L)
+                .addEntity(routedTripUpdate("1", "running", "10", 0, scheduled(1).setDeparture(delay(60))))
+                .addEntity(routedTripUpdate("2", "noVehicle", "20", 0, scheduled(1).setDeparture(delay(0))))), METRO);
+
+        assertThat(savedSamples()).extracting(RouteDelay::getTripId).containsExactly("running");
+        assertThat(delays.getDelay("noVehicle")).isZero();   // the live view is not filtered
+        verify(locations).findLatestPerVehicle(1_700_000_000L - TransitConstants.LIVE_SECONDS, "metro", null);
+    }
+
     // --- other agencies: Rochester sends trip ids only, and every id gets the agency's prefix ---
 
     @Test
     void anotherAgencysTripUpdateGetsItsRouteFromTheScheduleAndPrefixedIds() throws Exception {
+        liveVehicles(RPT, "rpt:t1");
         trips.replace("rpt", Map.of("rpt:t1", new TripIndex.Trip("rpt:413", 1)));
 
         parser.parse(stream(feedAt(1_700_000_000L)
@@ -369,6 +402,8 @@ class GTFSParserDelayTest {
 
     @Test
     void historyIsThrottledPerAgency() throws Exception {
+        liveVehicles(METRO, "t1");
+        liveVehicles(RPT, "rpt:t1");
         parser.parse(stream(feedAt(1_700_000_000L)
                 .addEntity(routedTripUpdate("1", "t1", "10", 0, scheduled(1).setDeparture(delay(60))))), METRO);
         parser.parse(stream(feedAt(1_700_000_010L)      // only 10 s later, but a different agency
@@ -403,6 +438,7 @@ class GTFSParserDelayTest {
 
     @Test
     void anotherAgencysDelayIsWorkedOutFromThePredictedTimeAndTheTimetable() throws Exception {
+        liveVehicles(RPT, "rpt:t1");
         timetable(19 * 3600 + 45 * 60);
 
         parseRochester(scheduled(2).setStopId("0:3069").setDeparture(time(at("2026-12-07", "19:53:00"))));

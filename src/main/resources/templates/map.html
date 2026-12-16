@@ -13,7 +13,7 @@
   <link rel="stylesheet" th:href="@{/css/map.css}">
 </head>
 <body>
-  <div id="map" class="map" role="application" aria-label="Live map of Metro Transit vehicles" th:data-version="${version}"></div>
+  <div id="map" class="map" role="application" aria-label="Live map of Metro Transit vehicles"></div>
 
   <div class="status glass">
     <span class="status__dot" id="status-dot" data-state="connecting" aria-hidden="true"></span>
@@ -172,6 +172,8 @@
         </div>
       </div>
     </div>
+
+    <p class="panel__version" th:text="'late again v' + ${version}">late again</p>
   </aside>
 
   <p class="visually-hidden" id="vehicle-keys-hint">Arrow keys move between vehicles. Enter shows details.</p>

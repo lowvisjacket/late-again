@@ -20,7 +20,7 @@ jobs:
       github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: production
+    environment: late-again-prod
 
     steps:
       - name: Download app jar

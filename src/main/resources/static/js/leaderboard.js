@@ -116,6 +116,8 @@ export function initLeaderboard({ els, labelFor, onPick, onMenuOpen }) {
       el('span', 'rank__share', `${percent}%`),
       el('span', 'rank__delay', delay),
     );
+    button.dataset.route = r.routeId;
+    button.setAttribute('aria-pressed', String(shown.has(String(r.routeId))));
     button.addEventListener('click', () => onPick(r.routeId));
     li.append(button);
     return li;
@@ -131,7 +133,14 @@ export function initLeaderboard({ els, labelFor, onPick, onMenuOpen }) {
     els.message.hidden = true;
   }
 
+  let shown = new Set(); // routes on the map right now, so their rows can say so
+
   return {
+    /** The map's route selection changed: mark the rows whose route is showing. */
+    mark(selected) {
+      shown = new Set([...selected].map(String));
+      for (const b of els.list.querySelectorAll('[data-route]')) b.setAttribute('aria-pressed', String(shown.has(b.dataset.route)));
+    },
     /** Another city was picked: forget the old numbers. They load again when the tab is next shown. */
     reset() {
       rows = [];

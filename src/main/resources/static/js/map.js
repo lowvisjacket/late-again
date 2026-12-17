@@ -77,7 +77,8 @@ const panel = initPanel({
   body: $('panel-body'),
   fab: $('panel-toggle'),
   grabber: $('panel-grabber'),
-  peekAnchor: $('panel-tabs'),
+  // the sheet peeks down to the search field, so it's never left half under Safari's toolbar
+  peekAnchor: $('search-box'),
 });
 
 const vehicles = initVehicles({
@@ -96,6 +97,8 @@ const vehicles = initVehicles({
   onOpen: (routeId, popup) => routes.showPreview(routeId, popup),
   onClose: () => routes.hidePreview(),
 });
+
+let markRanks = () => {}; // set once the rankings exist, below
 
 const routes = initRoutes({
   map,
@@ -117,7 +120,10 @@ const routes = initRoutes({
     paddingTopLeft: [!panel.isPhone() && panel.isOpen() ? panel.width() + 32 : 24, 72],
     paddingBottomRight: [24, panel.coveredBottom() + 24],
   }),
-  onSelectionChange: (selected) => vehicles.setFilter(selected),
+  onSelectionChange: (selected) => {
+    vehicles.setFilter(selected);
+    markRanks(selected);
+  },
 });
 
 const leaderboard = initLeaderboard({
@@ -187,3 +193,9 @@ $('city-switch').addEventListener('change', (e) => {
     if (!$('rank-view').hidden) leaderboard.show(); // the rankings name routes, so they wait for the route list
   });
 });
+
+markRanks = (selected) => leaderboard.mark(selected);
+
+// The phone layout shows the version at the end of the scrolling list (see .routes::after in map.css).
+const versionLine = document.querySelector('.panel__version');
+if (versionLine) document.documentElement.style.setProperty('--version', JSON.stringify(versionLine.textContent.trim()));

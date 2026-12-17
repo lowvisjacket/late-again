@@ -47,6 +47,7 @@ export function initPanel({ panel, head, body, fab, grabber, peekAnchor }) {
 
   function settle(name) {
     at = name;
+    panel.dataset.at = name; // lets the stylesheet react to where the sheet rests
     grabber.setAttribute('aria-expanded', String(name !== 'peek'));
     grabber.querySelector('.visually-hidden').textContent = name === 'peek' ? 'Show routes' : 'Hide routes';
     // Tells the list how much of the sheet is below the screen, so its last rows stay reachable.

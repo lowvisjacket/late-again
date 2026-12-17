@@ -98,6 +98,8 @@ const vehicles = initVehicles({
   onClose: () => routes.hidePreview(),
 });
 
+let markRanks = () => {}; // set once the rankings exist, below
+
 const routes = initRoutes({
   map,
   els: {
@@ -118,7 +120,10 @@ const routes = initRoutes({
     paddingTopLeft: [!panel.isPhone() && panel.isOpen() ? panel.width() + 32 : 24, 72],
     paddingBottomRight: [24, panel.coveredBottom() + 24],
   }),
-  onSelectionChange: (selected) => vehicles.setFilter(selected),
+  onSelectionChange: (selected) => {
+    vehicles.setFilter(selected);
+    markRanks(selected);
+  },
 });
 
 const leaderboard = initLeaderboard({
@@ -188,6 +193,8 @@ $('city-switch').addEventListener('change', (e) => {
     if (!$('rank-view').hidden) leaderboard.show(); // the rankings name routes, so they wait for the route list
   });
 });
+
+markRanks = (selected) => leaderboard.mark(selected);
 
 // The phone layout shows the version at the end of the scrolling list (see .routes::after in map.css).
 const versionLine = document.querySelector('.panel__version');

@@ -6,11 +6,13 @@ const LIST = new Intl.ListFormat('en', { type: 'conjunction' }); // "a, b and c"
 const MAX_LISTED = 8; // vehicles listed in the route details
 const LINE = 4; // route line thickness in pixels
 const VEHICLE_POPUP_ROOM = 200; // the same, for the smaller vehicle popup
+const PHONE_VEHICLE_POPUP_ROOM = 150; // the phone's compact vehicle popup (see the phone popup rules in map.css)
 const POPUP_ROOM = 320; // pixels kept free above a framed route for the details popup
 
 export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange }) {
   const rows = new Map();     // route id -> { route, li, check, note, status, live }
   const selected = new Set(); // ids of checked routes
+  let rankPick = null; // the route the rankings last ticked, swapped out by the next pick there
   const shapes = new Map();   // route id -> Promise of shapes (or null for "no shape data")
   const layers = new Map();   // route id -> the Leaflet layer currently on the map
   let detail = null;          // the open route details: { id, refresh, close }
@@ -197,7 +199,9 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
     const group = layers.get(id) ?? (preview?.id === id ? preview.layer : null);
     if (!group) return;
     const padding = getFitPadding();
-    const popupRoom = isPhone() ? 0 : Math.min(room, map.getSize().y / 3);
+    // On a phone route details open in a modal, so only a vehicle popup (which stays on the map) needs room.
+    const phoneRoom = room === VEHICLE_POPUP_ROOM ? PHONE_VEHICLE_POPUP_ROOM : 0;
+    const popupRoom = isPhone() ? phoneRoom : Math.min(room, map.getSize().y / 3);
     map.flyToBounds(group.getBounds(), {
       paddingTopLeft: [padding.paddingTopLeft[0], padding.paddingTopLeft[1] + popupRoom],
       paddingBottomRight: padding.paddingBottomRight,
@@ -403,13 +407,24 @@ export function initRoutes({ map, els, isPhone, getFitPadding, onSelectionChange
   return {
     load,
     reload,
-    /** Tick a route, draw its line and fly the map to it. Used by the rankings. */
+    /**
+     * Tick a route, draw its line and fly the map to it. Used by the rankings.
+     * Picking another ranked route swaps it for the last one picked there, so the rankings show one
+     * route at a time. Routes ticked by hand in the route list stay as they are.
+     */
     async show(id) {
       const row = rows.get(id);
       if (!row) return;
-      if (!selected.has(id)) {
+      if (rankPick && rankPick !== id && selected.has(rankPick)) {
+        rows.get(rankPick).check.checked = false;
+        await setSelected(rankPick, false);
+      }
+      if (selected.has(id)) {
+        if (rankPick !== id) rankPick = null; // already ticked by hand: leave it ticked next time
+      } else {
         row.check.checked = true;
         await setSelected(id, true);
+        rankPick = id;
       }
       if (layers.has(id)) frameRoute(id, 0);
     },

@@ -2,6 +2,8 @@
 /* global L */
 import { el, routeColor, badgeText, markerText, routeName, formatAge, formatSpeed, formatDelay, delayTag, forAgency } from './util.js';
 
+const PHONE = window.matchMedia('(max-width: 720px)');
+
 const STREAM_URL = '/api/v1/vehicles/stream';
 const RETRY_MS = 5000;
 const LIST = new Intl.ListFormat('en', { type: 'conjunction' }); // "a, b and c"
@@ -144,7 +146,13 @@ export function initVehicles({ map, els, labelFor, onLive, onOpen, onClose }) {
     entryOf.set(node, entry);
     marker.vehicleEntry = entry;
     // A function, so the popup is only built when opened and always shows current data.
-    marker.bindPopup(() => buildPopup(entry.data), { closeButton: true, offset: [0, -6] });
+    marker.bindPopup(() => buildPopup(entry.data), {
+      closeButton: true,
+      offset: [0, -6],
+      // pan so the popup clears the status capsule on top and the resting sheet below
+      autoPanPaddingTopLeft: [16, 72],
+      autoPanPaddingBottomRight: [16, PHONE.matches ? 220 : 16],
+    });
     paint(entry, v, true);
     return entry;
   }

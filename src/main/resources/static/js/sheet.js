@@ -26,7 +26,10 @@ export function initPanel({ panel, head, body, fab, grabber, peekAnchor }) {
   let swallowClick = false;
 
   function measure() {
-    const height = panel.offsetHeight;
+    // The sheet runs --under px past the bottom edge (to sit under the browser toolbar),
+    // so only height - under of it can ever be on screen.
+    const under = parseFloat(getComputedStyle(panel).paddingBottom) || 0;
+    const height = panel.offsetHeight - under;
     // Peek shows everything down to the bottom of the anchor (the tabs).
     const peekVisible = peekAnchor.offsetTop + peekAnchor.offsetHeight + 12;
     stops = {
@@ -141,6 +144,19 @@ export function initPanel({ panel, head, body, fab, grabber, peekAnchor }) {
   grabber.addEventListener('click', () => {
     if (swallowClick) return;
     springTo(at === 'peek' ? 'half' : 'peek');
+  });
+
+  // ----- phone: the page itself never scrolls -----
+  // The map and sheet run past the bottom of the layout viewport to sit under Safari's toolbar, which
+  // makes the document taller than the screen. iOS Safari lets a touch scroll that overflow even with
+  // overflow: hidden, dragging the whole UI up. Only the lists, menus and dialogs may scroll.
+  const SCROLLERS = '.routes, .rank-scroll, .modal, .heat, .pick__menu, .leaflet-container';
+  document.addEventListener('touchmove', (e) => {
+    if (PHONE.matches && !e.target.closest(SCROLLERS)) e.preventDefault();
+  }, { passive: false });
+  // and if something else scrolls it anyway (focusing an input, say), put it straight back
+  window.addEventListener('scroll', () => {
+    if (PHONE.matches && window.scrollY !== 0) window.scrollTo(0, 0);
   });
 
   // Typing in the search box or tabbing into the list while only the peek shows: open up.

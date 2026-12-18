@@ -47,7 +47,7 @@ class GTFSParserBearingTest {
         parser.parse(new ByteArrayInputStream(feed.toByteArray()), METRO);
 
         ArgumentCaptor<Location> saved = ArgumentCaptor.forClass(Location.class);
-        verify(locations).save(saved.capture());
+        verify(locations).insertIfNotExists(saved.capture());
         return saved.getValue();
     }
 

@@ -295,9 +295,9 @@ public class GTFSParser {
     /** Saves one Location row (append-only) for a VehiclePosition. Skipped if it has no coordinates. */
     private void saveLocation(VehiclePosition position, long feedTimestamp, Agency agency) {
         if (!position.hasPosition()) return;
+
         Position pos = position.getPosition();
         TripDescriptor trip = position.getTrip();
-
         Location location = new Location();
         location.setFeed(agency.id());
 
@@ -341,8 +341,7 @@ public class GTFSParser {
         // terminal: not part of GTFS-realtime, left null
 
 
-
-        locationRepository.save(location);
+        locationRepository.insertIfNotExists(location);
     }
 
     /**

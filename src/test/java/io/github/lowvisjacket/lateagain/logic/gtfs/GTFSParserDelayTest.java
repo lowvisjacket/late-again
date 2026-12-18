@@ -192,7 +192,7 @@ class GTFSParserDelayTest {
     void vehiclePositionsAreSavedEvenWhenTheStoreHasNoDelayForTheirTrip() throws Exception {
         parse(feed().addEntity(vehiclePosition("v1", "tripWithoutDelay")), feed());
 
-        verify(locations).save(any());
+        verify(locations).insertIfNotExists(any());
     }
 
     @Test
@@ -204,7 +204,7 @@ class GTFSParserDelayTest {
 
         ArgumentCaptor<io.github.lowvisjacket.lateagain.data.entity.Location> saved =
                 ArgumentCaptor.forClass(io.github.lowvisjacket.lateagain.data.entity.Location.class);
-        verify(locations).save(saved.capture());
+        verify(locations).insertIfNotExists(saved.capture());
         assertThat(saved.getValue().getLatitude()).isNull();
         assertThat(saved.getValue().getLongitude()).isNull();
         assertThat(saved.getValue().getTripId()).isEqualTo("t");   // the rest of the report is still kept
@@ -216,7 +216,7 @@ class GTFSParserDelayTest {
 
         ArgumentCaptor<io.github.lowvisjacket.lateagain.data.entity.Location> saved =
                 ArgumentCaptor.forClass(io.github.lowvisjacket.lateagain.data.entity.Location.class);
-        verify(locations).save(saved.capture());
+        verify(locations).insertIfNotExists(saved.capture());
         assertThat(saved.getValue().getLatitude()).isEqualTo(44.9, org.assertj.core.data.Offset.offset(1e-4));
     }
 
@@ -384,7 +384,7 @@ class GTFSParserDelayTest {
         assertThat(vehicle.getValue().getLicensePlate()).isEqualTo("307");   // shown to people, so unprefixed
 
         ArgumentCaptor<Location> saved = ArgumentCaptor.forClass(Location.class);
-        verify(locations).save(saved.capture());
+        verify(locations).insertIfNotExists(saved.capture());
         assertThat(saved.getValue().getFeed()).isEqualTo("rpt");
         assertThat(saved.getValue().getTripId()).isEqualTo("rpt:t1");
         assertThat(saved.getValue().getDirectionId()).isEqualTo(0);

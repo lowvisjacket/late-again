@@ -48,6 +48,7 @@ public interface LocationRepository extends JpaRepository<Location, String> {
     @Transactional
     @Query(value = """
     INSERT INTO location (
+        id,
         trip_id,
         vehicle_id,
         direction_id,
@@ -63,6 +64,7 @@ public interface LocationRepository extends JpaRepository<Location, String> {
         feed
     )
     VALUES (
+         gen_random_uuid()::text,
         :#{#location.tripId},
         :#{#location.vehicle?.id},
         :#{#location.directionId},

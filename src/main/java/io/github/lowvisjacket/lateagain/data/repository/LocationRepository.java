@@ -44,6 +44,10 @@ public interface LocationRepository extends JpaRepository<Location, String> {
     @Transactional
     void deleteByCreatedAtBefore(Instant cutoff);
 
+    /**
+     * Inserts a new location record - replacing {@code save()}. ON CONFLICT DO NOTHING checks if an insert violates the idx_location_vehicle_id_location_time constraint, preventing duplicate location inserts if the vehicle hasn't moved.
+     * @param location
+     */
     @Modifying
     @Transactional
     @Query(value = """
@@ -83,6 +87,5 @@ public interface LocationRepository extends JpaRepository<Location, String> {
     DO NOTHING
     """, nativeQuery = true)
     void insertIfNotExists(@Param("location") Location location);
-
 
 }

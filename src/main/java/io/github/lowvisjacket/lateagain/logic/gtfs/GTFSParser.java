@@ -332,7 +332,10 @@ public class GTFSParser {
             location.setLatitude((double) pos.getLatitude());
             location.setLongitude((double) pos.getLongitude());
         }
-        if (pos.hasBearing()) location.setBearing(pos.getBearing());
+        if (pos.hasBearing() && Float.isFinite(pos.getBearing())) {
+            float bearing = (pos.getBearing() % 360 + 360) % 360;
+            location.setBearing(bearing); // handles issues with values outside [0, 359.99]
+        }
         if (pos.hasOdometer()) location.setOdometer(pos.getOdometer());
         if (pos.hasSpeed()) location.setSpeed(pos.getSpeed());
         // terminal: not part of GTFS-realtime, left null

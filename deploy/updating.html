@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Marks this page so the check below can tell it apart from the real app. Keep it. -->
+<meta name="late-again-updating" content="1">
+<meta name="robots" content="noindex">
+<title>late again: back in a moment</title>
+<meta name="theme-color" content="#eef1f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1424" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f2a900'/%3E%3Cpath d='M16 8v9l6 3' fill='none' stroke='%230f1d33' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* Same palette as the phone layout in static/css/map.css. Inlined so nginx only serves this one file. */
+:root {
+  --page: #eef1f6;
+  --sign: #ffffff;
+  --ink: #0f1d33;
+  --soft: rgba(15, 29, 51, 0.62);
+  --well: rgba(15, 29, 51, 0.06);
+  --street: rgba(15, 29, 51, 0.07);
+  --amber: #f2a900;
+  --amber-ink: #3a2800;
+  --go: #12a866;
+  --route-a: #1a8a83;
+  --route-b: #dc2a3a;
+  --route-c: #6b2fd8;
+  --route-d: #7a7a12;
+  --route-e: #2b5fd9;
+  --shadow: 0 1px 0 rgba(15, 29, 51, 0.06), 0 24px 60px rgba(15, 29, 51, 0.18);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b1424;
+    --sign: #111c2e;
+    --ink: #eef2fa;
+    --soft: rgba(238, 242, 250, 0.62);
+    --well: rgba(238, 242, 250, 0.08);
+    --street: rgba(238, 242, 250, 0.06);
+    --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding:
+    calc(24px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    calc(24px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--page);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* ---------- background: the live map coming back ----------
+   A faint street grid. Route lines draw themselves in one after another, then fade and
+   start again, and a vehicle dot rides each one. A soft wash in the middle keeps the card calm. */
+
+.map, .wash {
+  /* absolute, not fixed: iOS Safari 26 won't draw fixed layers under its toolbar. 100lvh plus an
+     overhang reaches the screen's bottom edge, behind the toolbar and the home indicator. */
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%;
+  height: calc(100lvh + 120px);
+  z-index: 0;
+  pointer-events: none;
+}
+/* Two maps: a wide one for landscape screens, and a tall one drawn for portrait phones,
+   so a phone gets a full map of its own instead of the middle third of the wide one. */
+.map--tall { display: none; }
+@media (max-aspect-ratio: 4/5) {
+  .map--wide { display: none; }
+  .map--tall { display: block; }
+}
+.streets { fill: none; stroke: var(--street); stroke-width: 6; }
+.line {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0.55;
+  animation: draw 10s var(--delay, 0s) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+@keyframes draw {
+  0%   { stroke-dashoffset: 1; opacity: 0.55; }
+  35%  { stroke-dashoffset: 0; opacity: 0.55; }
+  80%  { stroke-dashoffset: 0; opacity: 0.55; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+.vehicle { stroke: var(--sign); stroke-width: 3; }
+
+.wash {
+  background: radial-gradient(ellipse 60% 55% at 50% 50%, var(--page) 35%, transparent 100%);
+}
+
+/* back: every line lights up at once, solid, as the map returns */
+.is-back .line { animation: none; stroke-dashoffset: 0; opacity: 0.9; transition: opacity 0.3s ease; }
+
+/* ---------- the card ---------- */
+
+.sign {
+  position: relative;
+  z-index: 1;
+  width: min(400px, 100%);
+  padding: 28px 24px 24px;
+  border-radius: 22px;
+  background: var(--sign);
+  box-shadow: var(--shadow);
+}
+
+.wordmark { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: -0.02em; }
+.wordmark::after { content: "."; color: var(--amber); }
+
+h1 {
+  margin: 20px 0 8px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.lead { margin: 0; color: var(--soft); text-wrap: pretty; }
+
+.board {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--well);
+}
+.board__text { flex: 1; min-width: 0; }
+.board__name { display: block; font-weight: 700; }
+.board__when { display: block; font-size: 0.8125rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.status {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: var(--amber-ink);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  transition: background 0.3s ease, color 0.3s ease;
+}
+.is-back .status { background: var(--go); color: #fff; }
+
+.foot { margin: 16px 0 0; font-size: 0.8125rem; color: var(--soft); }
+
+/* reduced motion: a still map with the lines drawn and no moving dots */
+@media (prefers-reduced-motion: reduce) {
+  .line { animation: none; stroke-dashoffset: 0; }
+  .vehicle { display: none; }
+}
+@media (prefers-contrast: more) { :root { --soft: var(--ink); } .sign { outline: 1px solid var(--ink); } }
+</style>
+</head>
+<body>
+<svg class="map map--wide" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <path class="streets" d="M0 120H1200M0 260H1200M0 400H1200M0 540H1200M0 680H1200M120 0V800M280 0V800M440 0V800M600 0V800M760 0V800M920 0V800M1080 0V800M0 0L800 800M400 0L1200 800"/>
+
+  <path id="ra" class="line" pathLength="1" style="stroke: var(--route-a)" d="M-20 540H280L440 400H760L920 260H1220"/>
+  <path id="rb" class="line" pathLength="1" style="stroke: var(--route-b); --delay: -2.5s" d="M600 -20V260L760 400V680L920 820"/>
+  <path id="rc" class="line" pathLength="1" style="stroke: var(--route-c); --delay: -5s" d="M-20 120H280L560 400H1080V820"/>
+  <path id="rd" class="line" pathLength="1" style="stroke: var(--route-d); --delay: -7.5s" d="M120 820V680H440L600 540H1220"/>
+
+  <!-- one vehicle per route, like the live map's markers -->
+  <circle class="vehicle" r="9" style="fill: var(--route-a)"><animateMotion dur="14s" repeatCount="indefinite"><mpath href="#ra"/></animateMotion></circle>
+  <circle class="vehicle" r="9" style="fill: var(--route-b)"><animateMotion dur="11s" begin="-4s" repeatCount="indefinite"><mpath href="#rb"/></animateMotion></circle>
+  <circle class="vehicle" r="9" style="fill: var(--route-c)"><animateMotion dur="16s" begin="-9s" repeatCount="indefinite"><mpath href="#rc"/></animateMotion></circle>
+  <circle class="vehicle" r="9" style="fill: var(--route-d)"><animateMotion dur="12s" begin="-2s" repeatCount="indefinite"><mpath href="#rd"/></animateMotion></circle>
+</svg>
+<svg class="map map--tall" viewBox="0 0 600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <path class="streets" d="M0 110H600M0 230H600M0 350H600M0 470H600M0 590H600M0 710H600M0 830H600M0 950H600M80 0V1000M200 0V1000M320 0V1000M440 0V1000M560 0V1000M0 120L600 720M600 300L0 900"/>
+
+  <path id="ta" class="line" pathLength="1" style="stroke: var(--route-a)" d="M-20 710H80L200 590H440L560 470H620"/>
+  <path id="tb" class="line" pathLength="1" style="stroke: var(--route-b); --delay: -2s" d="M320 -20V230L440 350V710L560 830V1020"/>
+  <path id="tc" class="line" pathLength="1" style="stroke: var(--route-c); --delay: -4s" d="M-20 110H200L440 350H620"/>
+  <path id="td" class="line" pathLength="1" style="stroke: var(--route-d); --delay: -6s" d="M80 1020V830H320L440 710H620"/>
+  <path id="te" class="line" pathLength="1" style="stroke: var(--route-e); --delay: -8s" d="M560 -20V110L440 230H200V470L80 590V1020"/>
+
+  <circle class="vehicle" r="8" style="fill: var(--route-a)"><animateMotion dur="12s" repeatCount="indefinite"><mpath href="#ta"/></animateMotion></circle>
+  <circle class="vehicle" r="8" style="fill: var(--route-b)"><animateMotion dur="14s" begin="-5s" repeatCount="indefinite"><mpath href="#tb"/></animateMotion></circle>
+  <circle class="vehicle" r="8" style="fill: var(--route-c)"><animateMotion dur="11s" begin="-3s" repeatCount="indefinite"><mpath href="#tc"/></animateMotion></circle>
+  <circle class="vehicle" r="8" style="fill: var(--route-d)"><animateMotion dur="13s" begin="-8s" repeatCount="indefinite"><mpath href="#td"/></animateMotion></circle>
+  <circle class="vehicle" r="8" style="fill: var(--route-e)"><animateMotion dur="15s" begin="-1s" repeatCount="indefinite"><mpath href="#te"/></animateMotion></circle>
+</svg>
+<div class="wash" aria-hidden="true"></div>
+
+<main class="sign">
+  <p class="wordmark">late again</p>
+  <h1>Running a few minutes late.</h1>
+  <p class="lead" id="lead">The map is restarting. This page reloads by itself when it's back, so there's no need to refresh.</p>
+
+  <div class="board">
+    <span class="board__text">
+      <span class="board__name">Live map</span>
+      <span class="board__when">Waiting <span id="age">0:00</span></span>
+    </span>
+    <span class="status" id="status">Delayed</span>
+  </div>
+
+  <p class="foot" id="note" role="status">Checking every few seconds.</p>
+</main>
+
+<script>
+// The background overhangs the screen, which iOS would let you drag the page by. Nothing here scrolls, so hold it still.
+document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+// Count how long we've waited, and say so if it's unusually long.
+let started = Date.now();
+const age = document.getElementById('age');
+const note = document.getElementById('note');
+setInterval(() => {
+  const s = Math.floor((Date.now() - started) / 1000);
+  age.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  if (s >= 180 && !note.dataset.slow) {
+    note.dataset.slow = '1';
+    note.textContent = 'Taking longer than usual. Still checking.';
+  }
+}, 1000);
+
+// ----- update or crash? -----
+// deploy.sh writes /late-again-status.json while it installs a new version, and deletes it once the app is up.
+// Present: this is an update, and the wait counts from when it started. Missing: the app went down
+// on its own (systemd is restarting it). No answer at all: we can't tell, so the neutral wording stays.
+const REASONS = {
+  update: { badge: 'Updating', lead: 'A new version is going in. This page reloads by itself when it\'s done, so there\'s no need to refresh.' },
+  crash: { badge: 'Restarting', lead: 'Something went wrong, so the map is restarting. This page reloads by itself when it\'s back, so there\'s no need to refresh.' },
+};
+async function readReason() {
+  let reason = null;
+  try {
+    const res = await fetch('/late-again-status.json', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (res.ok) {
+      const info = await res.json();
+      reason = 'update';
+      if (Number.isFinite(info.since)) started = Math.min(started, info.since * 1000);
+    } else if (res.status === 404) {
+      reason = 'crash';
+    }
+  } catch { /* can't tell */ }
+  if (!reason || document.body.classList.contains('is-back')) return;
+  document.getElementById('status').textContent = REASONS[reason].badge;
+  document.getElementById('lead').textContent = REASONS[reason].lead;
+}
+
+// Ask for the page again until the app answers instead of this placeholder, then reload.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let timer = 0;
+async function check() {
+  clearTimeout(timer);
+  try {
+    const res = await fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (res.ok && !(await res.text()).includes('name="late-again-updating"')) {
+      document.body.classList.add('is-back');
+      document.getElementById('status').textContent = 'Arriving';
+      note.textContent = 'Back now. Opening the map.';
+      setTimeout(() => location.reload(), still.matches ? 300 : 800);
+      return;
+    }
+  } catch { /* still down */ }
+  readReason(); // a crash can turn into an update (or the other way) while we wait
+  timer = setTimeout(check, 4000);
+}
+// Check straight away when someone comes back to the tab, instead of waiting for the next round.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+if (/^https?:$/.test(location.protocol)) {
+  readReason();
+  timer = setTimeout(check, 4000);
+}
+</script>
+</body>
+</html>

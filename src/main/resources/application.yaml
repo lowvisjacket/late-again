@@ -5,6 +5,9 @@ management:
         include: health
 spring:
   jpa:
+    # Release the DB connection when each query finishes instead of holding it for the whole request.
+    # A long-lived request (e.g. an SSE stream) must never pin a pooled connection.
+    open-in-view: false
     hibernate:
       ddl-auto: validate
       jdbc:

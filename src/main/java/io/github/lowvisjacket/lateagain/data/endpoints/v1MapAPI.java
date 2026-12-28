@@ -3,6 +3,10 @@ package io.github.lowvisjacket.lateagain.data.endpoints;
 import io.github.lowvisjacket.lateagain.config.TransitAgencies;
 import io.github.lowvisjacket.lateagain.data.repository.StopRepository;
 import io.github.lowvisjacket.lateagain.logic.service.VehicleService;
+import io.github.lowvisjacket.lateagain.logic.util.ClientKey;
+import io.github.lowvisjacket.lateagain.logic.util.TransitConstants;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -33,7 +37,12 @@ public class v1MapAPI {
         if (minLat > maxLat || minLon > maxLon) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "min must not be greater than max");
         }
-        return stopRepository.findByLatitudeBetweenAndLongitudeBetween(minLat, maxLat, minLon, maxLon)
+        if (maxLat - minLat > TransitConstants.STOPS_MAX_SPAN_DEGREES
+                || maxLon - minLon > TransitConstants.STOPS_MAX_SPAN_DEGREES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "box too large; zoom in");
+        }
+        return stopRepository.findByLatitudeBetweenAndLongitudeBetween(
+                        minLat, maxLat, minLon, maxLon, Limit.of(TransitConstants.STOPS_MAX_RESULTS))
                 .stream().map(StopDto::from).toList();
     }
 
@@ -50,7 +59,8 @@ public class v1MapAPI {
      */
     @GetMapping(value = "/vehicles/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamVehicles(@RequestParam(required = false) String agency,
-                                     @RequestParam(required = false) String routeId) {
-        return vehicleService.subscribe(agencies.get(agency).id(), routeId);
+                                     @RequestParam(required = false) String routeId,
+                                     HttpServletRequest request) {
+        return vehicleService.subscribe(agencies.get(agency).id(), routeId, ClientKey.of(request));
     }
 }
